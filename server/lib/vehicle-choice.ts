@@ -1,8 +1,10 @@
 import type { Transaction } from 'kysely';
 import { z } from 'zod';
+import type { DvlaVehicle } from '../../shared/api';
 import { db } from '../db';
 import type { Database } from '../db/types';
 import { requireCompanyCapacity } from './capacity';
+import { dvlaColumns, tryLookupDvla } from './dvla';
 import { HttpError, isUniqueViolation } from './http';
 import { findVehicleByRegistration } from './lookup';
 
@@ -33,6 +35,7 @@ export const newVehicleFields = {
   customer_id: z.coerce.number().int().positive().nullable().optional(),
   customer_name: optionalText(120),
   customer_phone: optionalText(40),
+  dvla_lookup: z.union([z.boolean(), z.enum(['true', 'false'])]).optional().transform((value) => value === true || value === 'true'),
 };
 
 /** Refinement for the "new" branch: an owner must be chosen or named. Use as `.refine(hasOwner, OWNER_REQUIRED)`. */
@@ -49,11 +52,12 @@ export type VehicleChoice =
       customer_id?: number | null;
       customer_name: string | null;
       customer_phone: string | null;
+      dvla_lookup?: boolean;
     };
 
 export type CheckedVehicleChoice =
   | { kind: 'existing'; customerId: number; vehicleId: number; registration: string }
-  | { kind: 'new'; choice: Extract<VehicleChoice, { vehicle_mode: 'new' }> };
+  | { kind: 'new'; choice: Extract<VehicleChoice, { vehicle_mode: 'new' }>; dvla: DvlaVehicle | null };
 
 /** Validates the choice against the company before the transaction (422/409 with field errors). */
 export async function checkVehicleChoice(companyId: number, input: VehicleChoice): Promise<CheckedVehicleChoice> {
@@ -84,7 +88,10 @@ export async function checkVehicleChoice(companyId: number, input: VehicleChoice
     if (!owner) throw new HttpError(422, 'Choose the owner again.', { fields: { customer_name: 'Choose the owner again.' } });
   }
   await requireCompanyCapacity(companyId, 'vehicle');
-  return { kind: 'new', choice: input };
+  // Looked up in the form: the answer is cached, so this normally costs no extra DVLA call. A failed lookup just
+  // means the vehicle is saved without DVLA's details.
+  const dvla = input.dvla_lookup ? await tryLookupDvla(input.registration, companyId) : null;
+  return { kind: 'new', choice: input, dvla };
 }
 
 /** Inside the transaction: returns the customer and vehicle, creating them for a "new" choice. */
@@ -112,6 +119,7 @@ export async function applyVehicleChoice(
       registration: input.registration,
       make_model: input.make_model,
       mileage: input.mileage ?? null,
+      ...(checked.dvla ? dvlaColumns(checked.dvla) : {}),
     })
     .returning('id')
     .executeTakeFirstOrThrow()

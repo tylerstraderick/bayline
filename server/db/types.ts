@@ -101,6 +101,16 @@ export interface VehiclesTable {
   make_model: string;
   mileage: number | null;
   created_at: Timestamptz;
+  // From the DVLA Vehicle Enquiry Service (migration 009); all null until the vehicle is looked up.
+  colour: string | null;
+  year_of_manufacture: number | null;
+  fuel_type: string | null;
+  engine_capacity: number | null;
+  mot_status: string | null;
+  mot_expiry_date: DateOnly | null;
+  tax_status: string | null;
+  tax_due_date: DateOnly | null;
+  dvla_checked_at: NullableTimestamptz;
 }
 
 export interface TechniciansTable {

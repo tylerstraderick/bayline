@@ -57,6 +57,19 @@ Set `MAIL_TRANSPORT=smtp`, `MAIL_FROM` (e.g. `"Your Garage <accounts@yourgarage.
 
 Set `SMS_TRANSPORT=twilio`, `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (Twilio console → Account info) and `TWILIO_FROM`: a Twilio phone number, an alphanumeric sender ID such as `BaylineGar` (max 11 characters; customers can't reply), or a Messaging Service SID (`MG…`). For delivery receipts also set `APP_PUBLIC_URL` to the app's public address including `BASE_PATH` (e.g. `https://www.example.co.uk/bayline`); messages then go from Sent to Delivered or Not delivered on their own. In development `SMS_TRANSPORT=file` saves each message as JSON in `storage/sms-outbox/` instead of sending it.
 
+### Vehicle lookup (DVLA)
+
+"Look up" beside a registration (new vehicles, the vehicle form, the diary and estimate forms) fetches the make,
+colour, year, fuel type, engine size and MOT and tax dates from the DVLA Vehicle Enquiry Service. The vehicle page
+shows the MOT and tax dates with "Refresh from DVLA" and "Add MOT reminder". DVLA doesn't give the model or mileage.
+
+Set `DVLA_TRANSPORT=api` and `DVLA_API_KEY` (apply at register-for-ves.driver-vehicle-licensing.api.gov.uk; DVLA
+issues one key per company, used for every garage on this installation). For DVLA's test environment set
+`DVLA_API_URL=https://uat.driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles`. DVLA allows 2 requests a
+second per key, so calls are spaced out, answers are cached for 12 hours and each garage can make 20 lookups a
+minute. DVLA deletes keys unused for 90 days. In development `DVLA_TRANSPORT=fake` gives made-up answers
+(registrations starting `ZZ` are "not found"); `none` hides the buttons.
+
 ### HR
 
 National Insurance numbers are encrypted with `HR_ENCRYPTION_KEY`: base64 of exactly 32 random bytes, e.g.

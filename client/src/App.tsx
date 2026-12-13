@@ -38,12 +38,12 @@ export function App() {
       </div>
     );
   }
-  const { user, company } = session.data;
+  const { user, company, features } = session.data;
 
   return (
     <Routes>
       <Route path="/login" element={user ? <RedirectAfterLogin /> : <LoginPage />} />
-      <Route element={user && company ? <SignedInRoutes user={user} company={company} /> : <RedirectToLogin />}>
+      <Route element={user && company ? <SignedInRoutes user={user} company={company} features={features} /> : <RedirectToLogin />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="diary" element={<DiaryPage />} />

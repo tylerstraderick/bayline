@@ -4,6 +4,7 @@ import type { CustomerLookupResult, VehicleChoiceRequest, VehicleLookupResult } 
 import { api, ApiError } from '../api';
 import { miles } from '../format';
 import { Field, fieldError } from './common';
+import { DvlaLookupButton, DvlaLookupResult, useDvlaEnabled, useDvlaLookup } from './Dvla';
 import { CustomerPicker, normaliseRegistration, useDebouncedValue, VehiclePicker } from './Pickers';
 
 export type VehicleMode = 'existing' | 'new';
@@ -27,6 +28,12 @@ export function useVehicleChoice(initialVehicle?: VehicleLookupResult | null) {
   const [ownerQuery, setOwnerQuery] = useState('');
   const [owner, setOwner] = useState<CustomerLookupResult | null>(null);
   const [phone, setPhone] = useState('');
+
+  // DVLA "Look up": fills in the make (the model is typed after it) and saves DVLA's details with the vehicle.
+  const dvla = useDvlaLookup((found) => {
+    // Only into an empty field: never overwrite what the user typed.
+    if (found.make) setMakeModel((current) => current.trim() || `${found.make} `);
+  });
 
   // The preselected vehicle can arrive after the form opens. Key on its id: the object is rebuilt each render, and
   // re-applying it would undo the user pressing "Change".
@@ -59,6 +66,7 @@ export function useVehicleChoice(initialVehicle?: VehicleLookupResult | null) {
           customer_id: owner?.id ?? null,
           customer_name: owner ? undefined : ownerQuery,
           customer_phone: owner ? undefined : phone,
+          dvla_lookup: !!dvla.resultFor(registration),
         };
 
   return {
@@ -69,6 +77,7 @@ export function useVehicleChoice(initialVehicle?: VehicleLookupResult | null) {
     fields: { registration, setRegistration, makeModel, setMakeModel, mileage, setMileage, ownerQuery, setOwnerQuery, owner, setOwner, phone, setPhone },
     regCheck,
     alreadyRegistered,
+    dvla,
     /** Whether the form can be submitted as far as the vehicle is concerned. */
     ready: mode === 'existing' ? !!vehicle : !alreadyRegistered,
     request,
@@ -95,7 +104,8 @@ export function VehicleChoiceFields({
   useExistingLabel: string;
   autoFocus?: boolean;
 }) {
-  const { mode, vehicle, setVehicle, fields: f, regCheck, alreadyRegistered } = choice;
+  const { mode, vehicle, setVehicle, fields: f, regCheck, alreadyRegistered, dvla } = choice;
+  const dvlaEnabled = useDvlaEnabled();
 
   const switchMode = (next: VehicleMode) => {
     onModeChange();
@@ -150,20 +160,24 @@ export function VehicleChoiceFields({
         <section className="booking-vehicle" aria-label="New vehicle">
           <div className="form-row">
             <Field label="Registration" error={alreadyRegistered ? undefined : fieldError(error, 'registration')}>
-              <input
-                value={f.registration}
-                onChange={(event) => f.setRegistration(event.target.value.toUpperCase())}
-                required
-                maxLength={16}
-                autoFocus={autoFocus}
-                autoComplete="off"
-                className="plate-input"
-              />
+              <span className={dvlaEnabled ? 'with-lookup' : undefined}>
+                <input
+                  value={f.registration}
+                  onChange={(event) => f.setRegistration(event.target.value.toUpperCase())}
+                  required
+                  maxLength={16}
+                  autoFocus={autoFocus}
+                  autoComplete="off"
+                  className="plate-input"
+                />
+                {dvlaEnabled && !alreadyRegistered && <DvlaLookupButton lookup={dvla} registration={f.registration} />}
+              </span>
             </Field>
             <Field label="Mileage (optional)" error={fieldError(error, 'mileage')}>
               <input type="number" min={0} inputMode="numeric" value={f.mileage} onChange={(event) => f.setMileage(event.target.value)} />
             </Field>
           </div>
+          {dvlaEnabled && !duplicate && <DvlaLookupResult lookup={dvla} registration={f.registration} />}
           {duplicate && (
             <div className="notice-warning" role="alert">
               <span>

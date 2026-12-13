@@ -1,13 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import type { CustomerOption, VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../../shared/api';
-import { humanise } from '../../../shared/domain';
+import type { CustomerOption, Vehicle, VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../../shared/api';
+import { humanise, ROLE_GROUPS } from '../../../shared/domain';
 import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { EmptyState, Field, fieldError, FormError, formValues, LoadError, Loading } from '../components/common';
+import { DvlaLookupButton, DvlaLookupResult, DvlaPanel, useDvlaEnabled, useDvlaLookup } from '../components/Dvla';
 import { useNavigateWithFlash } from '../components/Flash';
 import { RecordList, type Column } from '../components/RecordList';
-import { addedDate, miles, money, shortDateTime } from '../format';
+import { addedDate, miles, money, shortDate, shortDateTime } from '../format';
+import { useSession } from '../session';
 
 const LIST_KEY = ['vehicles'] as const;
 
@@ -24,6 +27,7 @@ const columns: Column<VehicleListRow>[] = [
     text: (row) => row.customer,
   },
   { label: 'Mileage', render: (row) => row.mileage },
+  { label: 'MOT due', render: (row) => (row.mot_expiry_date ? shortDate(row.mot_expiry_date) : '-') },
   { label: 'Added', render: (row) => addedDate(row.created_at) },
 ];
 
@@ -54,6 +58,8 @@ export function VehiclesPage() {
 export function VehiclePage() {
   const id = Number(useParams().id);
   const detail = useQuery({ queryKey: ['vehicles', id], queryFn: () => api.get<VehicleDetailResponse>(`/vehicles/${id}`) });
+  const { company } = useSession();
+  const canAddReminder = (ROLE_GROUPS.frontDesk as readonly string[]).includes(company.role);
 
   if (detail.isPending) return <AppLayout title="Vehicle" activeNav="/vehicles"><Loading /></AppLayout>;
   if (detail.isError) return <AppLayout title="Vehicle" activeNav="/vehicles"><LoadError error={detail.error} /></AppLayout>;
@@ -75,6 +81,7 @@ export function VehiclePage() {
           Edit vehicle
         </Link>
       </section>
+      <DvlaPanel vehicle={vehicle} today={detail.data.today} canAddReminder={canAddReminder} />
       <section className="journey-head">
         <div>
           <h2>Vehicle journey</h2>
@@ -97,6 +104,53 @@ export function VehiclePage() {
         )}
       </section>
     </AppLayout>
+  );
+}
+
+/**
+ * Registration, mileage and make/model, with DVLA "Look up" when it is switched on. A successful lookup fills an
+ * empty make/model with the make and sends dvla_lookup, so the server saves DVLA's details with the vehicle.
+ */
+function VehicleIdentityFields({ record, error }: { record: Vehicle | undefined; error: unknown }) {
+  const dvlaEnabled = useDvlaEnabled();
+  const [registration, setRegistration] = useState(record?.registration ?? '');
+  const [makeModel, setMakeModel] = useState(record?.make_model ?? '');
+  const dvla = useDvlaLookup((found) => {
+    if (found.make) setMakeModel((current) => current.trim() || `${found.make} `);
+  });
+  const lookedUp = !!dvla.resultFor(registration);
+
+  return (
+    <>
+      <div className="form-row">
+        <Field label="Registration" error={fieldError(error, 'registration')}>
+          <span className={dvlaEnabled ? 'with-lookup' : undefined}>
+            <input
+              name="registration"
+              value={registration}
+              onChange={(event) => setRegistration(event.target.value.toUpperCase())}
+              required
+              maxLength={16}
+              className="plate-input"
+              autoComplete="off"
+            />
+            {dvlaEnabled && <DvlaLookupButton lookup={dvla} registration={registration} />}
+          </span>
+        </Field>
+        <Field label="Mileage" error={fieldError(error, 'mileage')}>
+          <input name="mileage" type="number" min={0} defaultValue={record?.mileage ?? ''} />
+        </Field>
+      </div>
+      {dvlaEnabled && (
+        <div className="editor-form-note">
+          <DvlaLookupResult lookup={dvla} registration={registration} />
+        </div>
+      )}
+      {lookedUp && <input type="hidden" name="dvla_lookup" value="true" />}
+      <Field label="Make and model" error={fieldError(error, 'make_model')}>
+        <input name="make_model" value={makeModel} onChange={(event) => setMakeModel(event.target.value)} required maxLength={120} />
+      </Field>
+    </>
   );
 }
 
@@ -247,17 +301,7 @@ export function VehicleFormPage() {
                   ))}
                 </select>
               </Field>
-              <div className="form-row">
-                <Field label="Registration" error={fieldError(save.error, 'registration')}>
-                  <input name="registration" defaultValue={record?.registration ?? ''} required maxLength={16} />
-                </Field>
-                <Field label="Mileage" error={fieldError(save.error, 'mileage')}>
-                  <input name="mileage" type="number" min={0} defaultValue={record?.mileage ?? ''} />
-                </Field>
-              </div>
-              <Field label="Make and model" error={fieldError(save.error, 'make_model')}>
-                <input name="make_model" defaultValue={record?.make_model ?? ''} required maxLength={120} />
-              </Field>
+              <VehicleIdentityFields record={record} error={save.error} />
               <div className="form-actions">
                 <Link to={id ? `/vehicles/${id}` : '/vehicles'}>Cancel</Link>
                 <button className="primary" disabled={save.isPending}>

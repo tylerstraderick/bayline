@@ -9,6 +9,7 @@ import { db } from '../db';
 import { audit } from '../lib/audit';
 import { HttpError, parseBody } from '../lib/http';
 import { ipHash } from '../lib/request';
+import { dvlaEnabled } from '../lib/dvla';
 
 export const authRouter = Router();
 
@@ -18,7 +19,7 @@ const LOCKOUT_MINUTES = 15;
 /** Who am I + CSRF token. Called by the SPA on load; also creates the session that carries the token. */
 authRouter.get('/session', async (req, res) => {
   const csrfToken = ensureCsrfToken(req.session);
-  const body: SessionResponse = { csrfToken, user: null, company: null };
+  const body: SessionResponse = { csrfToken, user: null, company: null, features: { dvla: dvlaEnabled() } };
   const { userId, companyId } = req.session;
   if (userId && companyId) {
     const company = await db()

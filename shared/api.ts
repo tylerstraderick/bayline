@@ -44,6 +44,13 @@ export interface SessionResponse {
   csrfToken: string;
   user: { id: number; name: string } | null;
   company: ActiveCompany | null;
+  /** Optional integrations switched on for this installation (server config). */
+  features: AppFeatures;
+}
+
+export interface AppFeatures {
+  /** DVLA vehicle lookup by registration (DVLA_TRANSPORT). */
+  dvla: boolean;
 }
 
 export interface HeaderSummary {
@@ -180,6 +187,7 @@ export interface VehicleListRow {
   customer: string;
   mileage: number;
   created_at: string;
+  mot_expiry_date: string | null;
 }
 
 export interface Vehicle {
@@ -189,6 +197,42 @@ export interface Vehicle {
   make_model: string;
   mileage: number | null;
   created_at: string;
+  /** From DVLA (all null until the vehicle has been looked up); dates are YYYY-MM-DD. */
+  colour: string | null;
+  year_of_manufacture: number | null;
+  fuel_type: string | null;
+  engine_capacity: number | null;
+  mot_status: string | null;
+  mot_expiry_date: string | null;
+  tax_status: string | null;
+  tax_due_date: string | null;
+  /** ISO timestamp of the last DVLA check, or null. */
+  dvla_checked_at: string | null;
+}
+
+/** A DVLA Vehicle Enquiry Service record, tidied up (GET /api/vehicles/dvla). VES has no model or mileage. */
+export interface DvlaVehicle {
+  registration: string;
+  /** "Volkswagen", "BMW" */
+  make: string | null;
+  colour: string | null;
+  year_of_manufacture: number | null;
+  /** "YYYY-MM" */
+  month_of_first_registration: string | null;
+  fuel_type: string | null;
+  /** cc; 0 for electric */
+  engine_capacity: number | null;
+  /** "Valid", "Not valid", "No details held by DVLA", "No results returned" */
+  mot_status: string | null;
+  mot_expiry_date: string | null;
+  /** "Taxed", "Untaxed", "SORN", "Not Taxed for on Road Use" */
+  tax_status: string | null;
+  tax_due_date: string | null;
+}
+
+export interface DvlaLookupResponse {
+  /** Null when DVLA has no record of the registration. */
+  vehicle: DvlaVehicle | null;
 }
 
 export interface VehicleJourney {
@@ -212,6 +256,8 @@ export interface VehicleJourney {
 export interface VehicleDetailResponse {
   vehicle: Vehicle & { customer_name: string };
   journeys: VehicleJourney[];
+  /** The garage's today (YYYY-MM-DD), for MOT/tax "due in" badges. */
+  today: string;
 }
 
 export interface CustomerOption {
@@ -403,6 +449,8 @@ export type VehicleChoiceRequest =
       customer_id?: number | null;
       customer_name?: string;
       customer_phone?: string;
+      /** The registration was looked up with DVLA in the form: save DVLA's details with the new vehicle. */
+      dvla_lookup?: boolean;
     };
 
 export type QuickBookingRequest = {

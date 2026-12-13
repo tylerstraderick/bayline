@@ -57,6 +57,12 @@ const schema = z.object({
   // Encrypts National Insurance numbers: base64 of exactly 32 random bytes. Use the PHP app's
   // config['hr_encryption_key'] so existing records still decrypt. Empty = NI numbers can't be saved or shown.
   HR_ENCRYPTION_KEY: z.string().default(''),
+  // Vehicle lookups by registration (DVLA Vehicle Enquiry Service). "api" calls DVLA with DVLA_API_KEY (one key for
+  // the whole app); "fake" answers from made-up data (development and tests); "none" hides the Look up buttons.
+  DVLA_TRANSPORT: z.enum(['api', 'fake', 'none']).default('none'),
+  DVLA_API_KEY: z.string().default(''),
+  // DVLA's test environment is https://uat.driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles
+  DVLA_API_URL: z.string().url().default('https://driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles'),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('true')

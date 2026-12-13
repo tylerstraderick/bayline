@@ -1295,3 +1295,129 @@ td.positive,
   font-size: 12px;
   color: var(--muted);
 }
+
+/* DVLA lookup (client/src/components/Dvla.tsx) ------------------------------------------------------------ */
+.with-lookup {
+  display: flex;
+  gap: 8px;
+}
+.with-lookup > input {
+  flex: 1;
+  min-width: 0;
+}
+.dvla-lookup-button {
+  flex: none;
+  padding: 0 14px;
+  border: 1px solid #b9d2f3;
+  border-radius: 7px;
+  background: #f4f8ff;
+  color: #1f5fae;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dvla-lookup-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dvla-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #eef7f1;
+  color: #24553a;
+  font-size: 12px;
+}
+.dvla-result small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.dvla-result.missing {
+  background: #fff6e5;
+  color: #7a4d00;
+}
+.editor-form-note {
+  margin: 0 22px;
+}
+.dvla-panel {
+  display: grid;
+  gap: 12px;
+  margin: 18px 30px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.dvla-panel.empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dvla-panel h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.dvla-panel p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.dvla-panel dl {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 14px;
+  margin: 0;
+}
+.dvla-panel dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dvla-panel dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.dvla-panel footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0f4;
+}
+.dvla-panel footer small {
+  color: var(--muted);
+}
+.dvla-panel footer > span {
+  display: flex;
+  gap: 8px;
+}
+.dvla-panel footer button {
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .dvla-panel {
+    margin: 14px 12px 0;
+  }
+  .dvla-panel dl {
+    grid-template-columns: 1fr;
+  }
+  .dvla-panel.empty {
+    display: grid;
+  }
+}

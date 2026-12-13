@@ -43,6 +43,9 @@ Source app: `../b4` (procedural PHP + MySQL). Port one module at a time; each mo
   `HR_ENCRYPTION_KEY` copied from the PHP config, uploaded files copied into `STORAGE_DIR`).
 - **Bundle size**: the client is one JS bundle of about 860 KB (220 KB gzipped) and Vite warns about it. Load pages on
   demand (`React.lazy` per route in `client/src/App.tsx`) to split it.
+- **DVLA vehicle lookup**: built and tested against the fake transport; waiting for the DVLA API key (applied for
+  2026-12-13). Before going live, confirm with DVLA (DvlaAPIAccess@dvla.gov.uk) that one vendor key may serve many
+  garages, and test against their UAT environment. See README "Vehicle lookup (DVLA)".
 - **Bank holidays**: holiday and sickness day counts (`absenceCost` in `server/lib/hr.ts`) don't exclude UK bank
   holidays. Could use the GOV.UK bank holidays feed or a per-company closed-days list.
 
