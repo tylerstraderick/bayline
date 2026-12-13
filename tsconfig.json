@@ -1,0 +1,5 @@
+{
+  // Editor entry point only. Builds and type-checks use tsconfig.server.json / tsconfig.client.json.
+  "files": [],
+  "references": [{ "path": "./tsconfig.server.json" }, { "path": "./tsconfig.client.json" }]
+}

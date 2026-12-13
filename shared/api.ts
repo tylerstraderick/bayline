@@ -1,0 +1,779 @@
+// Response shapes of the JSON API. Imported by server routes (to type what they send) and by the React client.
+// Date conventions: wall-clock booking times are "YYYY-MM-DD HH:MM:SS" strings; dates are "YYYY-MM-DD";
+// timestamptz values arrive as ISO strings.
+
+import type {
+  AbsenceStatus,
+  AbsenceType,
+  AuthorisationStatus,
+  BookingStatus,
+  CompanyRole,
+  EmploymentStatus,
+  EstimateItemType,
+  InspectionResult,
+  InvoiceStatus,
+  JobCardStatus,
+  PaymentMethod,
+  PartsStatus,
+  PurchaseOrderStatus,
+  ReminderStatus,
+  ReminderType,
+  SmsStatus,
+  TechnicianColour,
+  TrainingState,
+  WorkflowStage,
+  WorkPattern,
+} from './domain';
+
+export interface ApiError {
+  error: string;
+  details?: { fields?: Record<string, string> } & Record<string, unknown>;
+}
+
+export interface ActiveCompany {
+  id: number;
+  name: string;
+  slug: string;
+  holiday_unit: 'days' | 'hours';
+  holiday_year_start_month: number;
+  holiday_year_start_day: number;
+  role: CompanyRole;
+}
+
+export interface SessionResponse {
+  csrfToken: string;
+  user: { id: number; name: string } | null;
+  company: ActiveCompany | null;
+}
+
+export interface HeaderSummary {
+  pendingReminders: number;
+}
+
+export interface TechnicianOption {
+  id: number;
+  name: string;
+}
+
+// Dashboard ------------------------------------------------------------------
+
+export interface DashboardJob {
+  id: number;
+  starts_at: string;
+  job_type: string;
+  full_name: string;
+  registration: string;
+}
+
+export interface DashboardGroup {
+  key: string;
+  title: string;
+  description: string;
+  tone: 'blue' | 'green' | 'amber' | 'purple' | 'red' | 'orange';
+  /** Where a job in this group links to. */
+  link: 'booking' | 'job-card' | 'estimate';
+  count: number;
+  jobs: DashboardJob[];
+}
+
+export interface DashboardResponse {
+  greeting: 'morning' | 'afternoon' | 'evening';
+  today: string;
+  stats: { label: string; value: number; caption: string }[];
+  groups: DashboardGroup[];
+  capacityPercent: number;
+  availability: { id: number; name: string; daily_hours: number; booked_minutes: number }[];
+}
+
+// Diary ----------------------------------------------------------------------
+
+export interface DiaryTechnician {
+  id: number;
+  name: string;
+  daily_hours: number;
+  booked_hours: number;
+  /** Approved holiday or recorded sickness covering the diary date. */
+  absence: AbsenceType | null;
+}
+
+export interface DiaryBooking {
+  id: number;
+  job_type: string;
+  starts_at: string;
+  ends_at: string;
+  status: BookingStatus;
+  workflow_stage: WorkflowStage;
+  estimate_total: number;
+  parts_status: PartsStatus;
+  notes: string | null;
+  technician_id: number;
+  technician_name: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  registration: string;
+  make_model: string;
+  mileage: number | null;
+}
+
+export interface DiaryResponse {
+  date: string;
+  today: string;
+  technicians: DiaryTechnician[];
+  bookings: DiaryBooking[];
+}
+
+export interface BookingEditResponse {
+  booking: {
+    id: number;
+    technician_id: number;
+    job_type: string;
+    starts_at: string;
+    ends_at: string;
+    status: BookingStatus;
+    estimate_total: number;
+    parts_status: PartsStatus;
+    notes: string | null;
+  };
+  technicians: TechnicianOption[];
+}
+
+// Customers ------------------------------------------------------------------
+
+export interface CustomerListRow {
+  id: number;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  vehicles: number;
+  created_at: string;
+}
+
+export interface Customer {
+  id: number;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  created_at: string;
+}
+
+export interface CustomerVehicle {
+  id: number;
+  registration: string;
+  make_model: string;
+  mileage: number | null;
+}
+
+export interface CustomerDetailResponse {
+  customer: Customer;
+  vehicles: CustomerVehicle[];
+}
+
+// Vehicles -------------------------------------------------------------------
+
+export interface VehicleListRow {
+  id: number;
+  registration: string;
+  make_model: string;
+  customer_id: number;
+  customer: string;
+  mileage: number;
+  created_at: string;
+}
+
+export interface Vehicle {
+  id: number;
+  customer_id: number;
+  registration: string;
+  make_model: string;
+  mileage: number | null;
+  created_at: string;
+}
+
+export interface VehicleJourney {
+  id: number;
+  starts_at: string;
+  job_type: string;
+  status: BookingStatus;
+  workflow_stage: WorkflowStage;
+  authorisation_status: AuthorisationStatus;
+  estimate_total: number;
+  job_card_id: number | null;
+  job_status: JobCardStatus | null;
+  invoice_id: number | null;
+  invoice_number: string | null;
+  invoice_status: string | null;
+  invoice_total: number | null;
+  paid_total: number;
+}
+
+export interface VehicleDetailResponse {
+  vehicle: Vehicle & { customer_name: string };
+  journeys: VehicleJourney[];
+}
+
+export interface CustomerOption {
+  id: number;
+  full_name: string;
+}
+
+// Search ---------------------------------------------------------------------
+
+export interface SearchResult {
+  type: 'Customer' | 'Vehicle' | 'Booking';
+  id: number;
+  title: string;
+  subtitle: string;
+}
+
+// Estimates (an estimate is a booking plus its estimate_items) --------------------
+
+export interface EstimateListRow {
+  id: number;
+  customer: string;
+  registration: string;
+  job_type: string;
+  estimate_total: number;
+  status: BookingStatus;
+  authorisation_status: AuthorisationStatus;
+}
+
+export interface EstimateLine {
+  item_type: EstimateItemType;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  vat_rate: number;
+}
+
+export interface EstimateDetailResponse {
+  estimate: {
+    id: number;
+    job_type: string;
+    starts_at: string;
+    status: BookingStatus;
+    authorisation_status: AuthorisationStatus;
+    notes: string | null;
+    customer_id: number;
+    full_name: string;
+    email: string | null;
+    vehicle_id: number;
+    registration: string;
+    make_model: string;
+  };
+  items: (EstimateLine & { id: number })[];
+  totals: { subtotal: number; vat: number; total: number };
+  invoice: { id: number; status: InvoiceStatus } | null;
+  jobStatus: JobCardStatus | null;
+}
+
+// Job cards (addressed by booking id, like the PHP job-card.php?booking_id=) ------
+
+export interface JobCardResponse {
+  booking: {
+    id: number;
+    job_type: string;
+    starts_at: string;
+    status: BookingStatus;
+    authorisation_status: AuthorisationStatus;
+    full_name: string;
+    registration: string;
+    make_model: string;
+    technician: string;
+  };
+  invoice: { id: number; status: InvoiceStatus } | null;
+  /** Null for bookings that have no job card yet; the page offers to open one. */
+  jobCard: null | {
+    id: number;
+    status: JobCardStatus;
+    /** Seconds logged across all timers, measured when the response was built. */
+    seconds: number;
+    running: boolean;
+    inspections: { id: number; item: string; result: InspectionResult }[];
+    notes: { id: number; note: string; user_name: string | null; created_at: string }[];
+    photos: { id: number; caption: string | null; original_name: string }[];
+    parts: { id: number; name: string; sku: string; quantity: number }[];
+  };
+  stockOptions: { id: number; sku: string; name: string; quantity: number }[];
+}
+
+// Workshop board ------------------------------------------------------------------
+
+export interface BoardJob {
+  id: number;
+  workflow_stage: WorkflowStage;
+  job_type: string;
+  starts_at: string;
+  full_name: string;
+  registration: string;
+  make_model: string;
+  technician: string;
+}
+
+export interface WorkshopBoardResponse {
+  jobs: BoardJob[];
+}
+
+// Invoices --------------------------------------------------------------------------
+
+export interface InvoiceListRow {
+  id: number;
+  invoice_number: string;
+  status: InvoiceStatus;
+  total: number;
+  paid: number;
+  full_name: string;
+  registration: string;
+  created_at: string;
+}
+
+export interface InvoiceDetailResponse {
+  invoice: {
+    id: number;
+    invoice_number: string;
+    status: InvoiceStatus;
+    subtotal: number;
+    vat_total: number;
+    total: number;
+    due_at: string | null;
+    created_at: string;
+    /** Null while the invoice is a draft. */
+    issued_at: string | null;
+    booking_id: number;
+    booking_status: BookingStatus;
+    authorisation_status: AuthorisationStatus;
+    customer_id: number;
+    full_name: string;
+    email: string | null;
+    vehicle_id: number;
+    registration: string;
+    make_model: string;
+  };
+  jobStatus: JobCardStatus | null;
+  items: (EstimateLine & { id: number })[];
+  payments: { id: number; amount: number; method: PaymentMethod; reference: string | null; paid_at: string }[];
+  paid: number;
+  balance: number;
+}
+
+// Pickers (new booking modal) --------------------------------------------------------
+
+export interface VehicleLookupResult {
+  id: number;
+  registration: string;
+  make_model: string;
+  mileage: number | null;
+  customer_id: number;
+  customer_name: string;
+  customer_phone: string | null;
+}
+
+export interface CustomerLookupResult {
+  id: number;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  vehicles: number;
+}
+
+/** POST /api/bookings/quick: book an existing vehicle, or register a new one (for a new or existing customer). */
+export type QuickBookingRequest = {
+  job_type: string;
+  technician_id: number | string;
+  starts_at: string;
+  ends_at: string;
+} & (
+  | { vehicle_mode: 'existing'; vehicle_id: number }
+  | {
+      vehicle_mode: 'new';
+      registration: string;
+      make_model: string;
+      mileage?: number | string | null;
+      /** An existing customer, or omit it and give customer_name (and optionally customer_phone) to create one. */
+      customer_id?: number | null;
+      customer_name?: string;
+      customer_phone?: string;
+    }
+);
+
+// Documents (print / PDF / email of estimates and invoices) ---------------------------
+
+export type DocumentType = 'estimate' | 'invoice';
+
+/** Everything printed on an estimate or invoice. Dates are pre-formatted in the garage's timezone. */
+export interface DocumentData {
+  type: DocumentType;
+  title: 'Estimate' | 'Invoice';
+  /** Booking id for estimates, invoice id for invoices (what the URL uses). */
+  id: number;
+  bookingId: number;
+  reference: string;
+  statusLabel: string;
+  /** Draft invoices are marked DRAFT on every copy. */
+  draft: boolean;
+  dateLabel: string;
+  /** "Due 15 October 2026" (invoices) or "Valid for 30 days" (estimates). */
+  termsLabel: string;
+  company: { name: string };
+  customer: { name: string; email: string | null; phone: string | null };
+  vehicle: { registration: string; make_model: string; mileage: number | null };
+  jobType: string;
+  items: EstimateLine[];
+  totals: { subtotal: number; vat: number; total: number };
+  /** Invoices only. */
+  paid: number | null;
+  balance: number | null;
+  notes: string | null;
+}
+
+export interface DocumentEmail {
+  id: number;
+  recipient: string;
+  subject: string;
+  status: 'sent' | 'failed';
+  error_message: string | null;
+  sent_by: string | null;
+  created_at: string;
+}
+
+export interface DocumentResponse {
+  document: DocumentData;
+  emails: DocumentEmail[];
+  mailEnabled: boolean;
+  /** Pre-filled email form. */
+  email: { to: string; subject: string; message: string };
+  /** What sending will also do, e.g. issue a draft invoice. Null if nothing. */
+  sendEffect: string | null;
+}
+
+// Stock and purchasing ---------------------------------------------------------------
+
+export interface StockListRow {
+  id: number;
+  sku: string;
+  name: string;
+  supplier_id: number | null;
+  supplier: string | null;
+  location: string | null;
+  quantity: number;
+  reorder_level: number;
+  cost_price: number;
+  sale_price: number;
+  /** Ordered on open purchase orders but not yet received. */
+  on_order: number;
+  is_active: boolean;
+}
+
+export interface StockOption {
+  id: number;
+  sku: string;
+  name: string;
+  supplier_id: number | null;
+  cost_price: number;
+  quantity: number;
+  reorder_level: number;
+}
+
+export interface StockMovement {
+  id: number;
+  movement_type: 'receipt' | 'allocation' | 'return' | 'adjustment';
+  quantity: number;
+  reference: string | null;
+  booking_id: number | null;
+  created_at: string;
+}
+
+export interface StockItemResponse {
+  item: StockListRow;
+  movements: StockMovement[];
+  openOrders: { id: number; status: PurchaseOrderStatus; expected_at: string | null; outstanding: number }[];
+}
+
+export interface SupplierRow {
+  id: number;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  account_reference: string | null;
+  items: number;
+  open_orders: number;
+}
+
+export interface PurchaseOrderListRow {
+  id: number;
+  supplier_id: number;
+  supplier: string;
+  status: PurchaseOrderStatus;
+  expected_at: string | null;
+  created_at: string;
+  line_count: number;
+  total: number;
+}
+
+export interface PurchaseOrderLine {
+  id: number;
+  stock_item_id: number | null;
+  sku: string | null;
+  description: string;
+  quantity: number;
+  received_quantity: number;
+  unit_cost: number;
+}
+
+export interface PurchaseOrderResponse {
+  order: {
+    id: number;
+    supplier_id: number;
+    supplier: string;
+    supplier_email: string | null;
+    supplier_phone: string | null;
+    account_reference: string | null;
+    status: PurchaseOrderStatus;
+    expected_at: string | null;
+    ordered_at: string | null;
+    received_at: string | null;
+    notes: string | null;
+    created_at: string;
+  };
+  lines: PurchaseOrderLine[];
+  total: number;
+}
+
+// Customer SMS ------------------------------------------------------------------------
+
+export interface SmsMessage {
+  id: number;
+  recipient: string;
+  message: string;
+  status: SmsStatus;
+  error_message: string | null;
+  sent_by: string | null;
+  created_at: string;
+}
+
+export interface CustomerSmsResponse {
+  customer: { id: number; full_name: string; phone: string | null };
+  /** E.164 number the message will go to, or null if the saved phone number can't receive SMS. */
+  recipient: string | null;
+  smsEnabled: boolean;
+  templates: { label: string; text: string }[];
+  messages: SmsMessage[];
+}
+
+// Reminders ----------------------------------------------------------------------------
+
+export type ReminderView = 'due' | 'upcoming' | 'done';
+
+export interface ReminderRow {
+  id: number;
+  reminder_type: ReminderType;
+  due_date: string;
+  status: ReminderStatus;
+  message: string | null;
+  customer_id: number;
+  full_name: string;
+  phone: string | null;
+  vehicle_id: number | null;
+  registration: string | null;
+  make_model: string | null;
+  completed_at: string | null;
+  completed_by: string | null;
+  /** Set when the reminder was sent by SMS from the app. */
+  sms_status: SmsStatus | null;
+}
+
+export interface RemindersResponse {
+  today: string;
+  rows: ReminderRow[];
+  counts: Record<ReminderView, number>;
+  smsEnabled: boolean;
+}
+
+// HR ---------------------------------------------------------------------------------
+
+export interface TeamRow {
+  id: number;
+  name: string;
+  colour: TechnicianColour;
+  daily_hours: number;
+  is_active: boolean;
+  employment_status: EmploymentStatus;
+  work_pattern: WorkPattern;
+  employment_start: string | null;
+  /** Holiday or sickness covering today (pending holiday requests excluded). */
+  absence_today: AbsenceType | null;
+  /** Management only (null for other roles): onboarding tasks still open and training expired/expiring. */
+  onboarding_open: number | null;
+  training_alerts: number | null;
+}
+
+export interface TeamResponse {
+  rows: TeamRow[];
+  canManage: boolean;
+  /** Whether NI numbers can be saved (HR_ENCRYPTION_KEY is set). */
+  encryption_configured: boolean;
+}
+
+export interface FixedHours {
+  /** ISO weekday, 1 = Monday. */
+  weekday: number;
+  /** "HH:MM" */
+  starts_at: string;
+  ends_at: string;
+  break_minutes: number;
+}
+
+export interface EmployeeSummary {
+  id: number;
+  name: string;
+  colour: TechnicianColour;
+  daily_hours: number;
+  is_active: boolean;
+  employment_status: EmploymentStatus;
+  work_pattern: WorkPattern;
+  employment_start: string | null;
+  holiday_entitlement: number;
+  assigned_jobs: number;
+  upcoming_jobs: number;
+}
+
+export interface OnboardingTask {
+  id: number;
+  task_name: string;
+  completed_at: string | null;
+  completed_by: string | null;
+}
+
+export interface TrainingRecord {
+  id: number;
+  course_name: string;
+  provider: string | null;
+  qualification_reference: string | null;
+  completed_on: string | null;
+  expires_on: string | null;
+  notes: string | null;
+  state: TrainingState;
+}
+
+export interface EmployeeDocument {
+  id: number;
+  document_type: string;
+  original_name: string;
+  mime_type: string;
+  file_size: number;
+  uploaded_at: string;
+  uploaded_by: string | null;
+}
+
+export interface HolidaySummary {
+  unit: 'days' | 'hours';
+  year_start: string;
+  year_end: string;
+  entitlement: number;
+  /** Approved holiday this holiday year (past and booked). */
+  approved: number;
+  /** Requests awaiting a decision. */
+  pending: number;
+  /** Entitlement minus approved; negative when over. */
+  remaining: number;
+}
+
+export interface SicknessSummary {
+  /** Start of the 12 months counted (to today). */
+  from: string;
+  occurrences: number;
+  days: number;
+}
+
+/** Owner/manager-only part of an employee record. */
+export interface EmployeeHr {
+  payroll_number: string | null;
+  home_address: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  next_of_kin_name: string | null;
+  next_of_kin_relationship: string | null;
+  next_of_kin_phone: string | null;
+  next_of_kin_address: string | null;
+  /** NI numbers are encrypted; the full number is fetched separately (and audited). */
+  ni: { recorded: boolean; last_two: string | null };
+  encryption_configured: boolean;
+  fixed_hours: FixedHours[];
+  tasks: OnboardingTask[];
+  training: TrainingRecord[];
+  documents: EmployeeDocument[];
+  absences: AbsenceEvent[];
+  holiday: HolidaySummary;
+  sickness: SicknessSummary;
+}
+
+export interface EmployeeResponse {
+  today: string;
+  employee: EmployeeSummary;
+  hr: EmployeeHr | null;
+}
+
+export interface AbsenceEvent {
+  id: number;
+  technician_id: number;
+  name: string;
+  colour: TechnicianColour;
+  absence_type: AbsenceType;
+  starts_on: string;
+  ends_on: string;
+  status: AbsenceStatus;
+  /** Owners and managers only (sickness notes can be health information). */
+  notes: string | null;
+  /** Working days and hours taken, from the employee's working pattern. */
+  days: number;
+  hours: number;
+  created_by: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+}
+
+export interface AbsenceCalendarResponse {
+  /** "YYYY-MM" */
+  month: string;
+  grid_start: string;
+  grid_end: string;
+  today: string;
+  events: AbsenceEvent[];
+  off_today: number;
+  /** Holiday requests awaiting a decision, in any month. */
+  pending_requests: number;
+  /** Those requests, for owners and managers (empty for other roles). */
+  requests: AbsenceEvent[];
+  team: TechnicianOption[];
+  holiday_unit: 'days' | 'hours';
+  canManage: boolean;
+}
+
+export interface RotaShift {
+  id: number;
+  technician_id: number;
+  shift_date: string;
+  starts_at: string;
+  ends_at: string;
+  break_minutes: number;
+  notes: string | null;
+}
+
+export interface RotaEmployee {
+  id: number;
+  name: string;
+  colour: TechnicianColour;
+  work_pattern: WorkPattern;
+  fixed_hours: FixedHours[];
+}
+
+export interface RotaResponse {
+  week_start: string;
+  /** The seven dates, Monday first. */
+  days: string[];
+  today: string;
+  team: RotaEmployee[];
+  shifts: RotaShift[];
+  absences: Pick<AbsenceEvent, 'id' | 'technician_id' | 'absence_type' | 'status' | 'starts_on' | 'ends_on'>[];
+  canManage: boolean;
+}

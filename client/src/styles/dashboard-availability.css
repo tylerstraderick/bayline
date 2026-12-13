@@ -1,0 +1,11 @@
+.availability-list>a{display:grid;gap:8px;padding:12px 15px;border-bottom:1px solid var(--line);color:#263349;text-decoration:none}
+.availability-list>a:last-child{border-bottom:0}
+.availability-list>a:hover{background:#f7f9fc}
+.availability-list>a>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.availability-list b{font-size:13px}
+.availability-list span{font-size:11px;font-weight:800}
+.availability-list .has-space{color:#278151}
+.availability-list .limited{color:#b77716}
+.availability-list .full{color:#af3e35}
+.availability-list i{display:block;height:6px;background:#e8edf2;border-radius:8px;overflow:hidden}
+.availability-list em{display:block;height:100%;background:#f4511e;border-radius:8px}

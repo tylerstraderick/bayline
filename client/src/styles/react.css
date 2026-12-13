@@ -1,0 +1,1235 @@
+/* Additions for the React app. The other stylesheets in this folder are copied from the PHP app's assets/. */
+
+/* Browsers default textareas to a monospace font; match the rest of the form. */
+textarea {
+  font-family: inherit;
+  font-weight: 400;
+}
+
+.field-error {
+  display: block;
+  margin-top: 4px;
+  color: #a33320;
+  font-size: 11px;
+  font-weight: 600;
+}
+label.has-error input,
+label.has-error select,
+label.has-error textarea {
+  border-color: #e5917f;
+}
+form > .error {
+  margin-bottom: 12px;
+}
+.flash {
+  cursor: pointer;
+}
+.date-nav a[aria-label] {
+  line-height: 1;
+}
+
+/* Buttons. Some copied PHP rules (e.g. `.estimate-actions button { background: white }`) are more specific than
+   `.primary` and turned primary buttons into white text on white. Pin the primary style so that can't recur. */
+button.primary,
+a.primary {
+  background: var(--orange) !important;
+  color: #fff !important;
+  border: 0 !important;
+}
+button.primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.next-step-actions button:not(.primary),
+.draft-actions button:not(.primary),
+.job-actions button:not(.primary) {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: #263349;
+  padding: 0 15px;
+  font-weight: 700;
+}
+
+/* Job progress: rail + the single next action (estimate, job card and invoice pages). */
+.workflow-rail span.skipped {
+  color: #9aa5b4;
+  font-weight: 600;
+}
+.workflow-rail span.skipped:before {
+  border-style: dashed;
+}
+.workflow-rail span small {
+  font-weight: 500;
+}
+.workflow-rail span.current {
+  color: #c2410c;
+}
+.workflow-rail span.current:before {
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px #ff4d0a26;
+}
+.next-step {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  margin-bottom: 22px;
+  border: 1px solid #ffd2bf;
+  border-radius: 9px;
+  background: #fff8f4;
+}
+.next-step small {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #c2410c;
+}
+.next-step p {
+  margin: 3px 0 0;
+  font-size: 13px;
+}
+.next-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.next-step-actions .button-link,
+.next-step-actions .secondary-link {
+  height: 40px;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 7px;
+}
+.job-next-step {
+  padding: 16px 30px 0;
+  background: #f7f9fc;
+}
+.job-next-step .next-step {
+  margin-bottom: 0;
+  background: #fff;
+}
+.locked-note {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f1f4f8;
+  color: var(--muted);
+  font-size: 12px;
+}
+.job-actions + .locked-note,
+.panel > .locked-note {
+  margin: 0 20px 20px;
+}
+
+/* Draft invoice */
+.draft-note {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.draft-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px 0 18px;
+}
+.lines-empty {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Line editor (estimate editor and draft invoices) ---------------------------------------------------------- */
+.estimate-form .editor-form {
+  width: min(1080px, 100%);
+}
+/* The copied .editor-form rules only space labels and rows; give the editor's other blocks the same gutter. */
+.editor-form > .line-editor,
+.editor-form > .error,
+.editor-form > .form-actions {
+  margin-left: 22px;
+  margin-right: 22px;
+}
+.editor-form > .error {
+  margin-top: 16px;
+}
+.line-editor {
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fbfcfe;
+}
+.estimate-sheet .line-editor {
+  margin: 8px 0 18px;
+}
+.line-editor > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 16px 6px;
+}
+.line-editor > header h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.line-editor > header span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.estimate-lines {
+  display: grid;
+  gap: 8px;
+  padding: 4px 16px 12px;
+}
+.estimate-line {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 118px 84px 124px 84px 96px 40px;
+  gap: 10px;
+  align-items: start;
+}
+.estimate-lines.no-type .estimate-line {
+  grid-template-columns: minmax(200px, 1fr) 84px 124px 84px 96px 40px;
+}
+.estimate-line > label {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+}
+.estimate-line input,
+.estimate-line select {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 10px;
+  background: #fff;
+  font-size: 14px;
+}
+.estimate-line input[type='number'] {
+  text-align: right;
+}
+.estimate-line input:focus,
+.estimate-line select:focus {
+  outline: 2px solid #ff4d0a33;
+  border-color: var(--orange);
+}
+.money-input {
+  position: relative;
+  display: block;
+}
+.money-input i {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-style: normal;
+  color: var(--muted);
+  pointer-events: none;
+}
+.money-input input {
+  padding-left: 22px;
+}
+/* Per-cell labels are for screen readers; the header row labels the columns visually. */
+.estimate-line .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.estimate-line-head {
+  align-items: end;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--line);
+}
+.estimate-line-head span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.estimate-line-head span:nth-child(n + 2):not(:last-child):not(.line-type) {
+  text-align: right;
+}
+.line-net {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.estimate-line-head .line-net {
+  height: auto;
+}
+.estimate-line .line-remove {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+.estimate-line .line-remove:hover:not(:disabled) {
+  border-color: #e5917f;
+  color: #a33320;
+}
+.estimate-line .line-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.line-editor > footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--line);
+}
+.line-add {
+  border: 1px dashed #b8c4d3;
+  border-radius: 7px;
+  background: #fff;
+  color: #2769c6;
+  padding: 9px 14px;
+  font-weight: 700;
+}
+.line-add:hover {
+  border-color: #2769c6;
+}
+.line-totals {
+  display: grid;
+  grid-template-columns: auto 120px;
+  gap: 6px 18px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.line-totals dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.line-totals dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 700;
+}
+.line-totals dt:nth-last-of-type(1),
+.line-totals dd:last-child {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 17px;
+  color: inherit;
+}
+.estimate-notes {
+  white-space: pre-line;
+  color: var(--muted);
+}
+.job-card-missing {
+  margin: 22px 30px;
+}
+/* The editor sits in places of different widths (full-width estimate form, narrower invoice sheet), so it adapts
+   to its own width rather than the viewport. */
+.line-editor {
+  container-type: inline-size;
+}
+@container (max-width: 860px) {
+  .estimate-line {
+    grid-template-columns: minmax(140px, 1fr) 100px 64px 108px 64px 84px 36px;
+    gap: 8px;
+  }
+  .estimate-lines.no-type .estimate-line {
+    grid-template-columns: minmax(140px, 1fr) 64px 108px 64px 84px 36px;
+  }
+  .estimate-line .line-remove {
+    width: 36px;
+  }
+}
+@container (max-width: 620px) {
+  /* Each line becomes a small card with visible labels. */
+  .estimate-line-head {
+    display: none;
+  }
+  .estimate-line,
+  .estimate-lines.no-type .estimate-line {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .estimate-line > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .estimate-line .field-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    font-size: 12px;
+  }
+  .estimate-line .line-net {
+    justify-content: flex-start;
+  }
+  .estimate-line .line-net::before {
+    content: 'Net\00a0';
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .estimate-line .line-remove {
+    justify-self: end;
+  }
+  .line-editor > footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .line-totals {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+/* Diary: hour labels sit just under their gridline (the line for hour H is the top edge of its band). */
+.diary-grid {
+  background-image: repeating-linear-gradient(to bottom, #e6ebf1 0, #e6ebf1 1px, transparent 1px, transparent 72px) !important;
+}
+.diary-grid .times span {
+  transform: translateY(2px);
+  line-height: 1;
+}
+.diary-grid .job {
+  margin-top: 1px;
+}
+/* Short bookings: one line, time + job only. */
+.job.tiny {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px !important;
+  white-space: nowrap;
+}
+.job.tiny > span:not(.job-stage) {
+  display: none;
+}
+.job.tiny > b,
+.job.tiny > small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Invoices */
+.payment-history {
+  margin-top: 22px;
+}
+.payment-history h4 {
+  margin: 0 0 8px;
+}
+.payment-form > .error {
+  grid-column: 1 / -1;
+}
+.status.invoice-paid {
+  background: #e9f7ee;
+  color: #287247;
+}
+.status.invoice-part_paid {
+  background: #fff1d9;
+  color: #986410;
+}
+
+/* New booking modal ------------------------------------------------------------------------------------------- */
+.booking-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+.modal .modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal .modal-close {
+  border: 0;
+  background: none;
+  font-size: 22px;
+  color: var(--muted);
+}
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 16px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #eef2f6;
+}
+.mode-switch button {
+  height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.mode-switch button.on {
+  background: #fff;
+  color: #101c32;
+  box-shadow: 0 1px 3px #071d3920;
+}
+.booking-vehicle {
+  margin-top: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.picker {
+  position: relative;
+}
+.picker input {
+  width: 100%;
+  box-sizing: border-box;
+}
+.picker-results {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 290px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 12px 30px #071d3926;
+}
+.picker-results ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.picker-results li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.picker-results li.active {
+  background: #fff3ec;
+}
+.picker-results li span,
+.picked span {
+  display: grid;
+  min-width: 0;
+}
+.picker-results li small,
+.picked small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.picker-empty {
+  margin: 0;
+  padding: 12px 14px;
+}
+.picker-footer {
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+}
+mark.plate {
+  flex: none;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #ffd84a;
+  color: #111;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-size: 12px;
+}
+.plate-input {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 13px;
+  padding: 12px;
+  border: 1px solid #b9d2f3;
+  border-radius: 9px;
+  background: #f4f8ff;
+}
+.picked > span {
+  flex: 1;
+}
+.link-button {
+  border: 0;
+  background: none;
+  padding: 6px 8px;
+  color: #2769c6;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.notice-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff6e5;
+  color: #7a4d00;
+  font-size: 12px;
+}
+.notice-warning .primary {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+}
+.modal .hint {
+  margin: 6px 0 0;
+}
+/* Inside the (scrollable) modal the results flow inline rather than floating, so they are never clipped. */
+.booking-modal .picker-results {
+  position: static;
+  margin-top: 6px;
+  box-shadow: none;
+}
+
+/* Document actions (estimate/invoice header) ------------------------------------------------------------------ */
+.document-actions button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 15px;
+  font-weight: 800;
+}
+.document-actions .email-action {
+  background: var(--orange);
+  color: #fff;
+}
+.document-sent {
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #e9f7ee;
+  color: #267247;
+  font-size: 13px;
+  font-weight: 700;
+}
+.email-modal .email-attachment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: #263349;
+}
+.email-modal .email-attachment span {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #fde8e1;
+  color: #b42f0d;
+  font-size: 10px;
+  font-weight: 800;
+}
+.email-modal textarea {
+  border: 1px solid #d7dee7;
+  border-radius: 7px;
+  padding: 10px;
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+.email-modal .notice-warning {
+  margin-top: 10px;
+}
+.email-history {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.email-history h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.email-history ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.email-history li small {
+  display: block;
+  color: var(--muted);
+}
+.email-history li.failed b {
+  color: #a33320;
+}
+
+/* Print page (/documents/:type/:id/print) ---------------------------------------------------------------------- */
+.print-page {
+  min-height: 100vh;
+  padding: 24px 16px 48px;
+  background: #e9edf2;
+  color: #101c32;
+}
+.print-toolbar {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.print-toolbar .primary {
+  height: 40px;
+  padding: 0 18px;
+}
+.print-toolbar .secondary-link {
+  height: 40px;
+  box-sizing: border-box;
+  background: #fff;
+  cursor: pointer;
+}
+.print-sheet {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: min(210mm, 100%);
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 0 15mm 18mm;
+  background: #fff;
+  box-shadow: 0 6px 30px #071d3926;
+  display: flex;
+  flex-direction: column;
+}
+.print-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 -15mm;
+  padding: 28px 15mm;
+  background: #071d39;
+  color: #fff;
+}
+.print-header h1 {
+  margin: 0;
+  font-size: 26px;
+}
+.print-header span,
+.print-title small {
+  color: #bdd0e2;
+  font-size: 12px;
+}
+.print-title {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+}
+.print-title h2 {
+  margin: 0;
+  font-size: 26px;
+}
+.print-parties {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 26px 0 20px;
+  border-bottom: 1px solid #dfe5ed;
+}
+.print-parties > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  font-size: 12px;
+  color: #647087;
+}
+.print-parties small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.print-parties b {
+  margin-top: 4px;
+  font-size: 16px;
+  color: #101c32;
+}
+.print-parties .print-date {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #101c32;
+}
+.print-lines {
+  width: 100%;
+  margin-top: 22px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.print-lines th {
+  padding: 9px 8px;
+  background: #f1f4f8;
+  text-align: left;
+}
+.print-lines td {
+  padding: 9px 8px;
+  border-bottom: 1px solid #dfe5ed;
+  vertical-align: top;
+}
+.print-lines .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.print-lines .muted {
+  color: #647087;
+}
+.print-totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 250px;
+  margin: 18px 0 0 auto;
+  gap: 6px 0;
+  font-size: 13px;
+}
+.print-totals dt {
+  padding-left: 10px;
+  color: #647087;
+}
+.print-totals dd {
+  margin: 0;
+  padding-right: 10px;
+  text-align: right;
+  font-weight: 700;
+}
+.print-totals .grand {
+  padding-top: 8px;
+  padding-bottom: 8px;
+  background: #ff4d0a;
+  color: #fff;
+  font-weight: 800;
+}
+.print-notes {
+  margin-top: 22px;
+  font-size: 12px;
+}
+.print-notes small {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #647087;
+}
+.print-notes p {
+  white-space: pre-line;
+}
+.print-footer {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid #dfe5ed;
+  font-size: 11px;
+  color: #647087;
+}
+.print-stamp {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-30deg);
+  font-size: 120px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  opacity: 0.35;
+}
+.print-stamp.draft {
+  color: #c7cfda;
+}
+.print-stamp.paid {
+  color: #9fd6b0;
+}
+@media (max-width: 640px) {
+  .print-parties {
+    grid-template-columns: 1fr;
+  }
+  .print-header {
+    flex-direction: column;
+  }
+  .print-title {
+    justify-items: start;
+    text-align: left;
+  }
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  .print-page {
+    padding: 0;
+    background: #fff;
+  }
+  .print-toolbar {
+    display: none;
+  }
+  .print-sheet {
+    width: auto;
+    box-shadow: none;
+  }
+  /* Keep the navy header, orange total and stamp colours when printed. */
+  .print-page * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-lines tr {
+    break-inside: avoid;
+  }
+  .print-lines thead {
+    display: table-header-group;
+  }
+}
+
+/* Stock and purchasing ------------------------------------------------------------------------------------------ */
+.stock-metrics-3 {
+  grid-template-columns: repeat(3, minmax(180px, 260px));
+}
+.stock-metrics-4 {
+  grid-template-columns: repeat(4, minmax(160px, 1fr));
+}
+.metric-row strong.warn {
+  color: #b13226;
+}
+.metric-link {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.metric-link small {
+  color: #2769c6;
+}
+.check-filter {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+td.negative,
+.hint.negative {
+  color: #b13226;
+}
+td.positive,
+.hint.positive {
+  color: #267247;
+}
+.stock-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.stock-actions .primary,
+.stock-actions .secondary-link {
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 15px;
+  display: inline-flex;
+  align-items: center;
+  background: #fff;
+  cursor: pointer;
+}
+.record-head > .stock-actions .primary {
+  position: static;
+}
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #eef2f6;
+}
+.segmented button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+.segmented button.on {
+  background: #fff;
+  color: #101c32;
+  box-shadow: 0 1px 3px #071d3920;
+}
+.status.po-draft {
+  background: #eef2f6;
+  color: #536277;
+}
+.status.po-ordered {
+  background: #e8f1ff;
+  color: #245eaa;
+}
+.status.po-part_received {
+  background: #fff1d9;
+  color: #986410;
+}
+.status.po-cancelled {
+  background: #f1f4f8;
+  color: #8a96a8;
+}
+.po-notes {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f7f9fc;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.po-total {
+  margin: 14px 0 0;
+  text-align: right;
+}
+.po-total small {
+  color: var(--muted);
+}
+.receive-qty {
+  display: inline-grid;
+  justify-items: end;
+}
+.receive-qty .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.receive-qty input {
+  width: 90px;
+  height: 36px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 8px;
+  text-align: right;
+}
+.receive-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.line-editor > header .check-filter {
+  font-size: 12px;
+  color: var(--muted);
+}
+.po-lines .estimate-line {
+  grid-template-columns: minmax(220px, 1fr) 84px 124px 100px 40px;
+}
+@container (max-width: 620px) {
+  .po-lines .estimate-line {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.editor-form textarea {
+  font: inherit;
+  font-size: 14px;
+}
+/* .record-tools (copied CSS) boxes every label like the search field and hides every button. */
+.record-tools {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.record-tools label.check-filter {
+  flex: none;
+  max-width: none;
+  border: 0;
+  padding: 8px 4px;
+}
+.record-tools label.check-filter input {
+  width: auto;
+  margin: 0;
+}
+.record-tools .segmented button {
+  display: inline-block;
+  border: 0;
+  padding: 0 14px;
+}
+
+/* Customer SMS ------------------------------------------------------------------------------------------------- */
+.sms-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 650px) minmax(280px, 420px);
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+.sms-layout .sms-columns > form {
+  width: auto;
+  margin-top: 0;
+}
+.sms-compose header .muted {
+  color: var(--muted);
+}
+.sms-compose label small.over {
+  color: #b13226;
+  font-weight: 700;
+}
+.sms-compose .sms-notice {
+  margin: 14px 22px 0;
+}
+.sms-compose .flash-inline {
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+.flash-inline.success {
+  background: #e9f7ee;
+  color: #267247;
+}
+.sms-history > header {
+  padding: 16px 18px 8px;
+}
+.sms-history h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.sms-history ol {
+  margin: 0;
+  padding: 0 18px 12px;
+  list-style: none;
+  max-height: 560px;
+  overflow-y: auto;
+}
+.sms-history li {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.sms-history li p {
+  margin: 6px 0 0;
+  white-space: pre-line;
+  font-size: 13px;
+}
+.sms-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sms-meta small,
+.sms-error {
+  color: var(--muted);
+  font-size: 11px;
+}
+.sms-error {
+  display: block;
+  margin-top: 4px;
+  color: #a33320;
+}
+.status.sms-queued,
+.status.sms-sent {
+  background: #e8f1ff;
+  color: #245eaa;
+}
+.status.sms-failed,
+.status.sms-undelivered {
+  background: #fff0ed;
+  color: #b13226;
+}
+@media (max-width: 1050px) {
+  .sms-columns {
+    grid-template-columns: 1fr;
+  }
+}
+.sms-compose textarea,
+.sms-compose select {
+  font-weight: 400;
+}
+
+/* Reminders ---------------------------------------------------------------------------------------------------- */
+.tab-count {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #e3e8ef;
+  font-size: 11px;
+}
+.segmented button.on .tab-count {
+  background: #fff3ec;
+  color: #c2410c;
+}
+.due-cell {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.due-cell small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.status.warn {
+  background: #fff1d9;
+  color: #986410;
+}
+.status.muted {
+  background: #f1f4f8;
+  color: #8a96a8;
+}
+.reminder-message {
+  max-width: 360px;
+  color: #3b4a60;
+  font-size: 13px;
+}
+.table-actions button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #2769c6;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reminder-form .reminder-mode {
+  margin: 18px 22px 0;
+}
+.reminder-form .reminder-who {
+  margin: 4px 22px 0;
+}
+.reminder-form .reminder-who .picker label {
+  margin-top: 13px;
+}
+.reminder-form .reminder-suggestion {
+  margin: 6px 22px 0;
+}
+.reminder-form .picker-results {
+  position: static;
+  margin-top: 6px;
+  box-shadow: none;
+}
+.reminder-form .reminder-suggestion {
+  font-size: 12px;
+  color: var(--muted);
+}

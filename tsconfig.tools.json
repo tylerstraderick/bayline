@@ -1,0 +1,9 @@
+{
+  // Type-checks code that is never deployed: tests and scripts.
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["server/**/*.ts", "shared/**/*.ts", "scripts/**/*.ts", "vitest.config.mts"],
+  "exclude": []
+}

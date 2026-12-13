@@ -1,0 +1,8 @@
+.diary-legend{display:flex;align-items:center;gap:18px;min-height:42px;margin-bottom:10px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12px}
+.diary-legend strong{margin-right:auto;font-size:13px}
+.diary-legend span{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.diary-legend i{width:13px;height:13px;border:1px solid;border-radius:4px}
+.diary-legend i.blue{background:#f2f7ff;border-color:#a8c9ff}
+.diary-legend i.green{background:#f3f9f4;border-color:#afd0b7}
+.diary-legend i.orange{background:#fff6f1;border-color:#ffb49c}
+@media(max-width:850px){.diary-legend{min-width:590px}}
