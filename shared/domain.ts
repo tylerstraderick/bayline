@@ -193,6 +193,29 @@ export function purchaseOrderRef(id: number): string {
   return `PO-${String(id).padStart(5, '0')}`;
 }
 
+export const SUPPLIER_INVOICE_STATUS_LABELS = { draft: 'Draft', received: 'Received' } as const;
+export type SupplierInvoiceStatus = keyof typeof SUPPLIER_INVOICE_STATUS_LABELS;
+export const SUPPLIER_INVOICE_LINE_TYPES = ['part', 'charge'] as const;
+/** What receiving does with a line: add to an existing stock item, create a new one, or record the cost only. */
+export const STOCK_ACTIONS = ['existing', 'new', 'none'] as const;
+export type StockAction = (typeof STOCK_ACTIONS)[number];
+
+/**
+ * Supplier part numbers are printed with assorted spacing and punctuation ("BP 1001", "bp-1001"): compare them
+ * uppercased with only letters and digits.
+ */
+export function normalisePartNumber(value: string | null | undefined): string {
+  return (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Supplier invoice totals from its lines (unit costs are net), via lineTotals so preview and server agree. */
+export function supplierInvoiceTotals(lines: readonly { quantity: number; unit_cost: number; vat_rate: number }[]) {
+  return lineTotals(lines.map((line) => ({ quantity: line.quantity, unit_price: line.unit_cost, vat_rate: line.vat_rate })));
+}
+
+/** Pennies of rounding allowed between the lines and the totals printed on a supplier invoice. */
+export const INVOICE_TOTAL_TOLERANCE = 0.05;
+
 /** Quantity that brings an item back up to twice its reorder level (at least 1). Used to pre-fill "Order more". */
 export function suggestedOrderQuantity(quantity: number, reorderLevel: number): number {
   return Math.max(1, Math.ceil(reorderLevel * 2 - quantity));

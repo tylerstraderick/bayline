@@ -81,7 +81,7 @@ stockRouter.get('/:id', async (req, res) => {
   const [movements, openOrders] = await Promise.all([
     db()
       .selectFrom('stock_movements')
-      .select(['id', 'movement_type', 'quantity', 'reference', 'booking_id', isoTimestamp('created_at').as('created_at')])
+      .select(['id', 'movement_type', 'quantity', 'reference', 'booking_id', 'supplier_invoice_id', 'unit_cost', isoTimestamp('created_at').as('created_at')])
       .where('stock_item_id', '=', id)
       .where('company_id', '=', companyId)
       .orderBy('created_at', 'desc')

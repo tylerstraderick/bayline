@@ -19,6 +19,8 @@ import type {
   ReminderStatus,
   ReminderType,
   SmsStatus,
+  StockAction,
+  SupplierInvoiceStatus,
   TechnicianColour,
   TrainingState,
   WorkflowStage,
@@ -51,6 +53,8 @@ export interface SessionResponse {
 export interface AppFeatures {
   /** DVLA vehicle lookup by registration (DVLA_TRANSPORT). */
   dvla: boolean;
+  /** Reading supplier invoices from a scan or PDF (INVOICE_READER). */
+  invoiceReader: boolean;
 }
 
 export interface HeaderSummary {
@@ -559,6 +563,9 @@ export interface StockMovement {
   quantity: number;
   reference: string | null;
   booking_id: number | null;
+  /** Set on receipts booked from a supplier invoice. */
+  supplier_invoice_id: number | null;
+  unit_cost: number | null;
   created_at: string;
 }
 
@@ -616,6 +623,97 @@ export interface PurchaseOrderResponse {
   };
   lines: PurchaseOrderLine[];
   total: number;
+}
+
+// Supplier invoices -------------------------------------------------------------------
+
+export type InvoiceReadStatus = 'none' | 'pending' | 'done' | 'failed';
+
+export interface SupplierInvoiceListRow {
+  id: number;
+  status: SupplierInvoiceStatus;
+  supplier_id: number | null;
+  supplier: string | null;
+  supplier_name_read: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  read_status: InvoiceReadStatus;
+  line_count: number;
+  /** Net total of the lines. */
+  net: number;
+  created_at: string;
+  received_at: string | null;
+}
+
+export interface SupplierInvoiceLine {
+  id: number;
+  line_type: 'part' | 'charge';
+  part_number: string | null;
+  description: string;
+  quantity: number;
+  unit_cost: number;
+  vat_rate: number;
+  stock_action: StockAction;
+  stock_item_id: number | null;
+  stock_sku: string | null;
+  stock_name: string | null;
+  /** The stock item's sale price; 0 for a part created from this invoice that still needs one. */
+  stock_sale_price: number | null;
+  purchase_order_item_id: number | null;
+  /** Still to be received on the linked purchase order line (draft invoices only). */
+  order_outstanding: number | null;
+}
+
+export interface SupplierInvoiceResponse {
+  invoice: {
+    id: number;
+    status: SupplierInvoiceStatus;
+    supplier_id: number | null;
+    supplier: string | null;
+    supplier_name_read: string | null;
+    purchase_order_id: number | null;
+    invoice_number: string | null;
+    invoice_date: string | null;
+    order_reference: string | null;
+    net_total: number | null;
+    vat_total: number | null;
+    gross_total: number | null;
+    notes: string | null;
+    file: { name: string; mime_type: string; size: number } | null;
+    read_status: InvoiceReadStatus;
+    read_error: string | null;
+    created_at: string;
+    received_at: string | null;
+  };
+  lines: SupplierInvoiceLine[];
+  /** A received invoice from the same supplier with the same number. */
+  duplicate_of: number | null;
+}
+
+export interface SupplierInvoiceLineRequest {
+  line_type: 'part' | 'charge';
+  part_number: string;
+  description: string;
+  quantity: number | string;
+  unit_cost: number | string;
+  vat_rate: number | string;
+  stock_action: StockAction;
+  stock_item_id: number | string | null;
+}
+
+export interface SupplierInvoiceRequest {
+  supplier_id: number | string | null;
+  purchase_order_id: number | string | null;
+  invoice_number: string;
+  invoice_date: string;
+  order_reference: string;
+  net_total: number | string | null;
+  vat_total: number | string | null;
+  gross_total: number | string | null;
+  notes: string;
+  lines: SupplierInvoiceLineRequest[];
+  /** true = receive into stock now; false = save as a draft. */
+  receive: boolean;
 }
 
 // Customer SMS ------------------------------------------------------------------------

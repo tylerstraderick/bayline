@@ -257,7 +257,7 @@ purchaseOrdersRouter.post('/:id/receive', frontDesk, async (req, res) => {
       }
       const lines = await trx
         .selectFrom('purchase_order_items')
-        .select(['id', 'stock_item_id', 'quantity', 'received_quantity'])
+        .select(['id', 'stock_item_id', 'quantity', 'received_quantity', 'unit_cost'])
         .where('purchase_order_id', '=', id)
         .where('company_id', '=', companyId)
         .execute();
@@ -295,6 +295,7 @@ purchaseOrdersRouter.post('/:id/receive', frontDesk, async (req, res) => {
               stock_item_id: line.stock_item_id,
               movement_type: 'receipt',
               quantity: entry.quantity,
+              unit_cost: line.unit_cost,
               reference: purchaseOrderRef(id),
             })
             .execute();

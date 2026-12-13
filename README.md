@@ -70,6 +70,20 @@ second per key, so calls are spaced out, answers are cached for 12 hours and eac
 minute. DVLA deletes keys unused for 90 days. In development `DVLA_TRANSPORT=fake` gives made-up answers
 (registrations starting `ZZ` are "not found"); `none` hides the buttons.
 
+### Supplier invoices (reading scans)
+
+Parts & stock → Supplier invoices takes the invoice that comes with a delivery as a PDF or photo. Owners, managers and
+advisors check what was read beside the scan, then receive it into stock. Receiving adds the parts at the invoice
+cost, creates stock items for new parts, and counts the parts against a linked purchase order. Invoices can also be
+typed in by hand.
+
+Set `INVOICE_READER=claude` and `ANTHROPIC_API_KEY` (from console.anthropic.com; one key for the installation, billed per
+read) to have scans read by Claude (`INVOICE_READER_MODEL`, default `claude-opus-5-5`). Each upload is sent to the
+Claude API (Anthropic) to be read, so supplier invoices leave the server. Say so in the garages' terms. Each garage can
+have `INVOICE_READS_PER_DAY` scans read (default 50). In development `INVOICE_READER=fake` returns the same made-up
+invoice for every upload; `none` keeps uploads and leaves the lines to be typed in. Scans are stored under
+`STORAGE_DIR/supplier-invoices`.
+
 ### HR
 
 National Insurance numbers are encrypted with `HR_ENCRYPTION_KEY`: base64 of exactly 32 random bytes, e.g.

@@ -20,6 +20,7 @@ import { jobCardsRouter, jobPhotosRouter } from './routes/job-cards';
 import { documentsRouter } from './routes/documents';
 import { purchaseOrdersRouter } from './routes/purchase-orders';
 import { stockRouter } from './routes/stock';
+import { supplierInvoicesRouter } from './routes/supplier-invoices';
 import { suppliersRouter } from './routes/suppliers';
 import { searchRouter } from './routes/search';
 import { vehiclesRouter } from './routes/vehicles';
@@ -108,6 +109,7 @@ function apiRouter() {
   app.use('/stock', stockRouter);
   app.use('/suppliers', suppliersRouter);
   app.use('/purchase-orders', purchaseOrdersRouter);
+  app.use('/supplier-invoices', supplierInvoicesRouter);
   app.use('/search', searchRouter);
   app.use('/team', teamRouter);
   app.use('/absences', absencesRouter);

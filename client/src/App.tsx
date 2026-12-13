@@ -10,6 +10,7 @@ import { RotaPage } from './pages/team-rota';
 import { DashboardPage } from './pages/dashboard';
 import { DocumentPrintPage } from './pages/document-print';
 import { PurchaseOrderFormPage, PurchaseOrderPage, PurchaseOrdersPage } from './pages/purchase-orders';
+import { NewSupplierInvoicePage, SupplierInvoicePage, SupplierInvoicesPage } from './pages/supplier-invoices';
 import { StockFormPage, StockItemPage, StockPage } from './pages/stock';
 import { SupplierFormPage, SuppliersPage } from './pages/suppliers';
 import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimatePage } from './pages/estimates';
@@ -83,6 +84,9 @@ export function App() {
         <Route path="stock/purchase-orders/new" element={<PurchaseOrderFormPage />} />
         <Route path="stock/purchase-orders/:id" element={<PurchaseOrderPage />} />
         <Route path="stock/purchase-orders/:id/edit" element={<PurchaseOrderFormPage />} />
+        <Route path="stock/invoices" element={<SupplierInvoicesPage />} />
+        <Route path="stock/invoices/new" element={<NewSupplierInvoicePage />} />
+        <Route path="stock/invoices/:id" element={<SupplierInvoicePage />} />
         <Route path="stock/:id" element={<StockItemPage />} />
         <Route path="stock/:id/edit" element={<StockFormPage />} />
         <Route path="workshop-board" element={<WorkshopBoardPage />} />

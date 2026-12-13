@@ -52,7 +52,7 @@ const dvlaColumns = (id: number) =>
 describe('DVLA lookup (fake transport)', () => {
   it('is advertised to the client and answers lookups', async () => {
     const { c } = await setup();
-    expect((await c.get('/api/auth/session').expect(200)).body.features).toEqual({ dvla: true });
+    expect((await c.get('/api/auth/session').expect(200)).body.features).toMatchObject({ dvla: true });
 
     const found = (await c.get('/api/vehicles/dvla?registration=ab12 cde').expect(200)).body.vehicle;
     expect(found).toMatchObject({ registration: 'AB12CDE' });
@@ -161,12 +161,12 @@ describe('DVLA lookup (fake transport)', () => {
   it('is hidden and refused when DVLA is not set up', async () => {
     const { c } = await setup();
     await withTransport({ DVLA_TRANSPORT: 'none' }, async () => {
-      expect((await c.get('/api/auth/session').expect(200)).body.features).toEqual({ dvla: false });
+      expect((await c.get('/api/auth/session').expect(200)).body.features).toMatchObject({ dvla: false });
       await c.get('/api/vehicles/dvla?registration=AB12CDE').expect(503);
     });
     // "api" without a key counts as not set up.
     await withTransport({ DVLA_TRANSPORT: 'api', DVLA_API_KEY: '' }, async () => {
-      expect((await c.get('/api/auth/session').expect(200)).body.features).toEqual({ dvla: false });
+      expect((await c.get('/api/auth/session').expect(200)).body.features).toMatchObject({ dvla: false });
     });
   });
 });

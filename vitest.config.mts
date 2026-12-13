@@ -26,6 +26,8 @@ export default defineConfig({
       HR_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
       // Made-up DVLA answers; tests that exercise the real API switch to "api" and mock fetch.
       DVLA_TRANSPORT: 'fake',
+      // A made-up invoice for every scan; tests of the Claude reader switch to "claude" and mock fetch.
+      INVOICE_READER: 'fake',
     },
   },
 });

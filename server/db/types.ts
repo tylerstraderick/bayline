@@ -230,6 +230,60 @@ export interface StockMovementsTable {
   quantity: number;
   reference: string | null;
   created_at: Timestamptz;
+  unit_cost: number | null;
+  supplier_invoice_id: number | null;
+}
+
+export interface SupplierInvoicesTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number | null;
+  purchase_order_id: number | null;
+  status: Generated<'draft' | 'received'>;
+  invoice_number: string | null;
+  invoice_date: DateOnly | null;
+  order_reference: string | null;
+  net_total: number | null;
+  vat_total: number | null;
+  gross_total: number | null;
+  notes: string | null;
+  file_name: string | null;
+  stored_name: string | null;
+  mime_type: string | null;
+  file_size: number | null;
+  read_status: Generated<'none' | 'pending' | 'done' | 'failed'>;
+  read_error: string | null;
+  read_started_at: NullableTimestamptz;
+  supplier_name_read: string | null;
+  created_by: number | null;
+  created_at: Timestamptz;
+  received_at: NullableTimestamptz;
+  received_by: number | null;
+}
+
+export interface SupplierInvoiceLinesTable {
+  id: Id;
+  company_id: number;
+  supplier_invoice_id: number;
+  position: number;
+  line_type: Generated<'part' | 'charge'>;
+  part_number: string | null;
+  description: string;
+  quantity: number;
+  unit_cost: number;
+  vat_rate: Generated<number>;
+  stock_action: Generated<'existing' | 'new' | 'none'>;
+  stock_item_id: number | null;
+  purchase_order_item_id: number | null;
+}
+
+export interface SupplierPartNumbersTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number;
+  part_number: string;
+  stock_item_id: number;
+  updated_at: Timestamptz;
 }
 
 export interface PurchaseOrdersTable {
@@ -520,6 +574,9 @@ export interface Database {
   stock_movements: StockMovementsTable;
   purchase_orders: PurchaseOrdersTable;
   purchase_order_items: PurchaseOrderItemsTable;
+  supplier_invoices: SupplierInvoicesTable;
+  supplier_invoice_lines: SupplierInvoiceLinesTable;
+  supplier_part_numbers: SupplierPartNumbersTable;
   invoices: InvoicesTable;
   invoice_items: InvoiceItemsTable;
   payments: PaymentsTable;

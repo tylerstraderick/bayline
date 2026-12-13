@@ -19,7 +19,7 @@ export function useCanManageStock() {
   return (ROLE_GROUPS.frontDesk as readonly string[]).includes(company.role);
 }
 
-/** Parts / Suppliers / Purchase orders tabs (the PHP stock page linked these as buttons). */
+/** Parts / Suppliers / Purchase orders / Supplier invoices tabs (the PHP stock page linked these as buttons). */
 export function StockSubnav() {
   return (
     <nav className="page-subnav" aria-label="Stock sections">
@@ -31,6 +31,9 @@ export function StockSubnav() {
       </NavLink>
       <NavLink to="/stock/purchase-orders" className={({ isActive }) => (isActive ? 'active' : '')}>
         Purchase orders
+      </NavLink>
+      <NavLink to="/stock/invoices" className={({ isActive }) => (isActive ? 'active' : '')}>
+        Supplier invoices
       </NavLink>
     </nav>
   );
@@ -327,6 +330,8 @@ export function StockItemPage() {
                   <td>
                     {move.booking_id ? (
                       <Link to={`/job-cards/${move.booking_id}`}>{move.reference ?? 'Job card'}</Link>
+                    ) : move.supplier_invoice_id ? (
+                      <Link to={`/stock/invoices/${move.supplier_invoice_id}`}>{move.reference ?? 'Supplier invoice'}</Link>
                     ) : move.reference?.startsWith('PO-') ? (
                       <Link to={`/stock/purchase-orders/${Number(move.reference.slice(3))}`}>{move.reference}</Link>
                     ) : (

@@ -63,6 +63,14 @@ const schema = z.object({
   DVLA_API_KEY: z.string().default(''),
   // DVLA's test environment is https://uat.driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles
   DVLA_API_URL: z.string().url().default('https://driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles'),
+  // Reading supplier invoices from a scan, photo or PDF. "claude" sends the file to the Claude API with
+  // ANTHROPIC_API_KEY (one key for the whole app); "fake" returns a made-up invoice (development and tests); "none"
+  // keeps uploads but leaves the invoice to be typed in.
+  INVOICE_READER: z.enum(['claude', 'fake', 'none']).default('none'),
+  ANTHROPIC_API_KEY: z.string().default(''),
+  INVOICE_READER_MODEL: z.string().default('claude-opus-5-5'),
+  // Scans each garage can have read per day (each read is a paid API call).
+  INVOICE_READS_PER_DAY: z.coerce.number().int().min(0).default(50),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('true')
