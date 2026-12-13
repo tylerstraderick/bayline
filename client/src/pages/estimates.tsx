@@ -1,17 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
-import type { EstimateDetailResponse, EstimateListRow } from '../../../shared/api';
+import type {
+  BookEstimateRequest,
+  EstimateDetailResponse,
+  EstimateListRow,
+  EstimateSavedResponse,
+  NewEstimateRequest,
+  TechnicianOption,
+} from '../../../shared/api';
 import { BOOKING_STATUS_LABELS, ROLE_GROUPS, humanise, isInvoiceIssued } from '../../../shared/domain';
 import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { DocumentActions } from '../components/DocumentActions';
-import { Field, fieldError, FormError, LoadError, Loading } from '../components/common';
+import { Field, fieldError, FormError, formValues, LoadError, Loading } from '../components/common';
 import { useNavigateWithFlash } from '../components/Flash';
 import { NextStep, ProgressRail, type JobState } from '../components/JobProgress';
 import { LineItemsEditor, linesForApi, toDraftLine, type DraftLine } from '../components/LineItemsEditor';
 import { RecordList, type Column } from '../components/RecordList';
-import { bookingRef, money } from '../format';
+import { isDuplicateVehicleError, useVehicleChoice, VehicleChoiceFields } from '../components/VehicleChoice';
+import { bookingRef, money, shortDateTime, timeOf } from '../format';
 import { invalidateJobState } from '../queries';
 import { useSession } from '../session';
 
@@ -23,8 +31,13 @@ const columns: Column<EstimateListRow>[] = [
   { label: 'Vehicle', render: (row) => row.registration, text: (row) => row.registration },
   { label: 'Work required', render: (row) => row.job_type, text: (row) => row.job_type },
   { label: 'Total', render: (row) => `GBP ${money(row.estimate_total)}` },
-  { label: 'Status', render: (row) => BOOKING_STATUS_LABELS[row.status], text: (row) => BOOKING_STATUS_LABELS[row.status] },
+  { label: 'Status', render: estimateStatus, text: estimateStatus },
 ];
+
+/** An estimate with no booking yet shows as "Not booked" rather than its (draft) booking status. */
+function estimateStatus(row: EstimateListRow): string {
+  return row.starts_at ? BOOKING_STATUS_LABELS[row.status] : 'Not booked';
+}
 
 export function EstimatesPage() {
   const list = useQuery({ queryKey: LIST_KEY, queryFn: () => api.get<{ rows: EstimateListRow[] }>('/estimates') });
@@ -44,21 +57,70 @@ export function EstimatesPage() {
           queryKey={LIST_KEY}
           createLabel="Create estimate"
           createTo="/estimates/new"
-          emptyCopy="Every booking has an estimate. Add a booking in the workshop diary to create one."
+          emptyCopy="Create an estimate for a customer's vehicle, then book it into the diary when they agree. Every diary booking has an estimate too."
         />
       )}
     </AppLayout>
   );
 }
 
-/** Estimates start as bookings (as in the PHP app), so "new estimate" sends the user to the diary. */
-export function NewEstimateRedirect() {
+/**
+ * /estimates/new: an estimate without a booking. The vehicle is chosen as in the diary's New booking (on file, or a
+ * new vehicle for an existing or new customer); it is booked into the diary later, from the estimate page.
+ */
+export function NewEstimatePage() {
+  const queryClient = useQueryClient();
+  const navigateWithFlash = useNavigateWithFlash();
+  const choice = useVehicleChoice();
+  const [jobType, setJobType] = useState('');
+  const [notes, setNotes] = useState('');
+  const [lines, setLines] = useState<DraftLine[]>(() => [
+    toDraftLine({ item_type: 'labour', description: '', quantity: 1, unit_price: 0, vat_rate: 20 }),
+  ]);
+
+  const save = useMutation({
+    mutationFn: (body: NewEstimateRequest) => api.post<EstimateSavedResponse>('/estimates', body),
+    onSuccess: (result) => {
+      void invalidateJobState(queryClient);
+      navigateWithFlash(`/estimates/${result.id}`, 'success', result.message);
+    },
+  });
+
   return (
-    <Navigate
-      to="/diary"
-      replace
-      state={{ flash: { type: 'success', message: 'Estimates start as a booking: add the booking here, then open its estimate.' } }}
-    />
+    <AppLayout title="New estimate" activeNav="/estimates">
+      <section className="form-page estimate-form">
+        <Link to="/estimates">Back to estimates</Link>
+        <form
+          className="panel editor-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate({ job_type: jobType, notes, items: linesForApi(lines), ...choice.request() });
+          }}
+        >
+          <header>
+            <div>
+              <h2>New estimate</h2>
+              <p>Price the work first. Book it into the diary from the estimate once the customer agrees.</p>
+            </div>
+          </header>
+          <FormError error={save.error && !isDuplicateVehicleError(choice, save.error) ? save.error : null} />
+          <VehicleChoiceFields choice={choice} error={save.error} onModeChange={() => save.reset()} useExistingLabel="Use this vehicle" />
+          <Field label="Work required" error={fieldError(save.error, 'job_type')}>
+            <input value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
+          </Field>
+          <LineItemsEditor lines={lines} onChange={setLines} error={save.error} withType minLines={1} />
+          <Field label="Customer notes" error={fieldError(save.error, 'notes')}>
+            <textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />
+          </Field>
+          <div className="form-actions">
+            <Link to="/estimates">Cancel</Link>
+            <button className="primary" disabled={save.isPending || !choice.ready}>
+              {choice.mode === 'existing' && !choice.vehicle ? 'Choose a vehicle' : 'Create estimate'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </AppLayout>
   );
 }
 
@@ -69,6 +131,7 @@ export function jobStateFromEstimate(id: number, data: EstimateDetailResponse): 
     booking_status: data.estimate.status,
     job_status: data.jobStatus,
     invoice: data.invoice,
+    booked: data.estimate.starts_at !== null,
   };
 }
 
@@ -98,6 +161,17 @@ export function EstimatePage() {
           <Link to={`/customers/${estimate.customer_id}`}>{estimate.full_name}</Link> -{' '}
           <Link to={`/vehicles/${estimate.vehicle_id}`}>{estimate.registration}</Link> {estimate.make_model} - {estimate.job_type}
         </p>
+        <p className="estimate-booking">
+          {estimate.starts_at ? (
+            <>
+              Booked for <Link to={`/diary?date=${estimate.starts_at.slice(0, 10)}`}>{shortDateTime(estimate.starts_at)}</Link>
+              {estimate.ends_at && ` to ${timeOf(estimate.ends_at)}`}
+              {estimate.technician && ` with ${estimate.technician}`}
+            </>
+          ) : (
+            'Not booked into the diary yet.'
+          )}
+        </p>
         {canEdit && (
           <Link className="primary button-link" to={`/estimates/${id}/edit`}>
             Edit estimate
@@ -106,6 +180,7 @@ export function EstimatePage() {
         <DocumentActions type="estimate" id={id} />
       </section>
       <ProgressRail state={state} />
+      {!estimate.starts_at && (ROLE_GROUPS.frontDesk as readonly string[]).includes(company.role) && <BookInPanel id={id} />}
       <section className="estimate-sheet">
         <NextStep state={state} here="estimate" />
         <div className="estimate-parties">
@@ -170,6 +245,72 @@ export function EstimatePage() {
         )}
       </section>
     </AppLayout>
+  );
+}
+
+/** Today in the browser's timezone, as YYYY-MM-DD: only a default for the date field. */
+function localToday(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * "Book into diary" for an estimate with no booking: technician and times. The server confirms the booking and
+ * opens its job card, then the diary opens on that day.
+ */
+function BookInPanel({ id }: { id: number }) {
+  const queryClient = useQueryClient();
+  const navigateWithFlash = useNavigateWithFlash();
+  const technicians = useQuery({
+    queryKey: ['technicians', 'options'],
+    queryFn: () => api.get<{ rows: TechnicianOption[] }>('/technicians/options'),
+  });
+  const book = useMutation({
+    mutationFn: (body: BookEstimateRequest) => api.post<EstimateSavedResponse>(`/estimates/${id}/book`, body),
+    onSuccess: (result) => {
+      void invalidateJobState(queryClient);
+      navigateWithFlash(result.date ? `/diary?date=${result.date}` : `/estimates/${id}`, 'success', result.message);
+    },
+  });
+  const today = localToday();
+
+  return (
+    <section id="book-in" className="book-in" aria-labelledby="book-in-title">
+      <div>
+        <h3 id="book-in-title">Book into diary</h3>
+        <p>Choose who will do the work and when. This confirms the booking and opens its job card.</p>
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = formValues(event.currentTarget);
+          book.mutate({ technician_id: values.technician_id, starts_at: values.starts_at, ends_at: values.ends_at });
+        }}
+      >
+        <FormError error={book.error} />
+        <div className="form-row">
+          <Field label="Technician" error={fieldError(book.error, 'technician_id')}>
+            <select name="technician_id" required disabled={!technicians.data}>
+              {technicians.data?.rows.map((tech) => (
+                <option key={tech.id} value={tech.id}>
+                  {tech.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Starts" error={fieldError(book.error, 'starts_at')}>
+            <input name="starts_at" type="datetime-local" defaultValue={`${today}T09:00`} required />
+          </Field>
+          <Field label="Ends" error={fieldError(book.error, 'ends_at')}>
+            <input name="ends_at" type="datetime-local" defaultValue={`${today}T10:30`} required />
+          </Field>
+        </div>
+        {technicians.data && !technicians.data.rows.length && <p className="error">Add an active technician before booking work.</p>}
+        <button className="primary" disabled={book.isPending || !technicians.data?.rows.length}>
+          Book into diary
+        </button>
+      </form>
+    </section>
   );
 }
 

@@ -3,13 +3,14 @@ import { DEFAULT_INSPECTION_ITEMS } from '../../shared/domain';
 import { db } from '../db';
 import type { Database } from '../db/types';
 import { notFound } from './http';
+import { notBookedYet } from './job-lifecycle';
 
 type Executor = Kysely<Database> | Transaction<Database>;
 
 /**
  * Returns the job card id for a booking, creating the card (with the default health-check items) if the booking
  * doesn't have one yet. The PHP app only created job cards from the workshop board, so many bookings have none.
- * Throws 404 if the booking isn't in the company.
+ * Throws 404 if the booking isn't in the company, and 409 for an estimate not yet booked into the diary.
  */
 export async function ensureJobCard(companyId: number, bookingId: number, executor: Executor = db()): Promise<number> {
   const existing = await findJobCardId(companyId, bookingId, executor);
@@ -17,11 +18,12 @@ export async function ensureJobCard(companyId: number, bookingId: number, execut
 
   const booking = await executor
     .selectFrom('bookings')
-    .select('id')
+    .select(['id', 'starts_at'])
     .where('id', '=', bookingId)
     .where('company_id', '=', companyId)
     .executeTakeFirst();
   if (!booking) throw notFound('Booking');
+  if (!booking.starts_at) throw notBookedYet(bookingId);
 
   // ON CONFLICT handles two requests racing to create the same card.
   const inserted = await executor

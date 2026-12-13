@@ -107,15 +107,19 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
   const invoiced = job.invoice_id !== null;
   const invoiceTotal = Number(job.invoice_total ?? 0);
   const paid = invoiced && job.paid_total > 0 && job.paid_total >= invoiceTotal;
+  // An estimate not yet booked into the diary has no time and no job card.
+  const booked = job.starts_at !== null;
 
   return (
     <article className="journey-card">
       <header>
         <div>
-          <time>{shortDateTime(job.starts_at)}</time>
+          {job.starts_at ? <time>{shortDateTime(job.starts_at)}</time> : <time>Not booked yet</time>}
           <h3>{job.job_type}</h3>
         </div>
-        <span className="journey-status">{humanise(job.workflow_stage).replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+        <span className="journey-status">
+          {booked ? humanise(job.workflow_stage).replace(/\b\w/g, (c) => c.toUpperCase()) : 'Estimate only'}
+        </span>
       </header>
       <div className="journey-steps">
         <Link className="done" to={`/estimates/${job.id}`}>
@@ -128,11 +132,19 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
           <b>Authorisation</b>
           <small>{humanise(job.authorisation_status)}</small>
         </Link>
-        <Link className={jobStarted ? 'done' : ''} to={`/job-cards/${job.id}`}>
-          <i />
-          <b>Workshop</b>
-          <small>{job.job_status ? humanise(job.job_status) : 'Not started'}</small>
-        </Link>
+        {booked ? (
+          <Link className={jobStarted ? 'done' : ''} to={`/job-cards/${job.id}`}>
+            <i />
+            <b>Workshop</b>
+            <small>{job.job_status ? humanise(job.job_status) : 'Not started'}</small>
+          </Link>
+        ) : (
+          <span>
+            <i />
+            <b>Workshop</b>
+            <small>Not booked</small>
+          </span>
+        )}
         {invoiced ? (
           <Link className="done" to={`/invoices/${job.invoice_id}`}>
             <i />
@@ -154,7 +166,7 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
       </div>
       <footer>
         <Link to={`/estimates/${job.id}`}>Open estimate</Link>
-        <Link to={`/job-cards/${job.id}`}>Open job card</Link>
+        {booked && <Link to={`/job-cards/${job.id}`}>Open job card</Link>}
         {invoiced && <Link to={`/invoices/${job.invoice_id}`}>Open invoice</Link>}
       </footer>
     </article>

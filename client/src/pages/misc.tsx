@@ -9,6 +9,7 @@ const RESULT_LINKS: Record<SearchResult['type'], (id: number) => string> = {
   Customer: (id) => `/customers/${id}`,
   Vehicle: (id) => `/vehicles/${id}`,
   Booking: (id) => `/bookings/${id}/edit`,
+  Estimate: (id) => `/estimates/${id}`,
 };
 
 export function SearchPage() {

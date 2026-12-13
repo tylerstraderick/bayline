@@ -41,7 +41,7 @@ searchRouter.get('/', async (req, res) => {
         .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
         .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
         .select([
-          sql<SearchResult['type']>`'Booking'`.as('type'),
+          sql<SearchResult['type']>`case when b.starts_at is null then 'Estimate' else 'Booking' end`.as('type'),
           'b.id',
           'b.job_type as title',
           sql<string>`v.registration || ' - ' || c.full_name`.as('subtitle'),

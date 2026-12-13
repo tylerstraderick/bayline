@@ -1,15 +1,19 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import type { EstimateDetailResponse, EstimateListRow } from '../../shared/api';
+import type { EstimateDetailResponse, EstimateListRow, EstimateSavedResponse } from '../../shared/api';
 import { ESTIMATE_ITEM_TYPES, ROLE_GROUPS, lineTotals } from '../../shared/domain';
 import { company, requireRole } from '../auth/middleware';
 import { db } from '../db';
 import { audit } from '../lib/audit';
+import { assertActiveTechnician, endsAfterStart, slotFields } from '../lib/booking-slot';
 import { HttpError, idParam, isForeignKeyViolation, notFound, parseBody } from '../lib/http';
+import { ensureJobCard } from '../lib/job-cards';
 import { assertNotInvoiced, invoiceFor } from '../lib/job-lifecycle';
+import { applyVehicleChoice, checkVehicleChoice, existingVehicleFields, hasOwner, newVehicleFields, OWNER_REQUIRED } from '../lib/vehicle-choice';
 
 // An estimate is a booking plus its estimate_items (PHP estimates.php / estimate.php / estimate-form.php /
-// booking-workflow.php). Ids are booking ids. New estimates start life as a booking in the diary.
+// booking-workflow.php). Ids are booking ids. An estimate is created either with a booking in the diary, or on its
+// own (POST /) as a 'draft' booking with no technician or times, which "Book into diary" (POST /:id/book) fills in.
 export const estimatesRouter = Router();
 
 estimatesRouter.get('/', async (req, res) => {
@@ -17,7 +21,7 @@ estimatesRouter.get('/', async (req, res) => {
     .selectFrom('bookings as b')
     .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
     .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
-    .select(['b.id', 'c.full_name as customer', 'v.registration', 'b.job_type', 'b.estimate_total', 'b.status', 'b.authorisation_status'])
+    .select(['b.id', 'c.full_name as customer', 'v.registration', 'b.job_type', 'b.starts_at', 'b.estimate_total', 'b.status', 'b.authorisation_status'])
     .where('b.company_id', '=', company(req).id)
     .orderBy('b.created_at', 'desc')
     .orderBy('b.id', 'desc')
@@ -32,10 +36,13 @@ estimatesRouter.get('/:id', async (req, res) => {
     .selectFrom('bookings as b')
     .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
     .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
+    .leftJoin('technicians as t', (join) => join.onRef('t.id', '=', 'b.technician_id').onRef('t.company_id', '=', 'b.company_id'))
     .select([
       'b.id',
       'b.job_type',
       'b.starts_at',
+      'b.ends_at',
+      't.name as technician',
       'b.status',
       'b.authorisation_status',
       'b.notes',
@@ -81,7 +88,7 @@ estimatesRouter.get('/:id', async (req, res) => {
 
 const money = (label: string) => z.coerce.number({ message: `Enter the ${label}.` }).min(0, `The ${label} can't be negative.`).max(9_999_999);
 
-const estimateSchema = z.object({
+const estimateFields = {
   job_type: z.string().trim().min(1, 'Describe the work required.').max(120),
   notes: z
     .string()
@@ -102,6 +109,94 @@ const estimateSchema = z.object({
     )
     .min(1, 'Add at least one line.')
     .max(100),
+};
+
+const estimateSchema = z.object(estimateFields);
+
+const newEstimateSchema = z.discriminatedUnion('vehicle_mode', [
+  z.object({ ...estimateFields, ...existingVehicleFields }),
+  z.object({ ...estimateFields, ...newVehicleFields }).refine(hasOwner, OWNER_REQUIRED),
+]);
+
+/**
+ * New estimate without a booking: for a vehicle on file, or a new vehicle for an existing or new customer (as the
+ * diary's quick booking). Stored as a 'draft' booking with no technician or times until it is booked in.
+ */
+estimatesRouter.post('/', requireRole(ROLE_GROUPS.frontDesk), async (req, res) => {
+  const input = parseBody(newEstimateSchema, req);
+  const companyId = company(req).id;
+  const checked = await checkVehicleChoice(companyId, input);
+  const { total } = lineTotals(input.items);
+
+  const { id, registration } = await db()
+    .transaction()
+    .execute(async (trx) => {
+      const { customerId, vehicleId, registration } = await applyVehicleChoice(trx, companyId, checked);
+      const { id } = await trx
+        .insertInto('bookings')
+        .values({
+          company_id: companyId,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          technician_id: null,
+          job_type: input.job_type,
+          starts_at: null,
+          ends_at: null,
+          status: 'draft',
+          notes: input.notes,
+          estimate_total: total,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('estimate_items')
+        .values(input.items.map((item, index) => ({ ...item, company_id: companyId, booking_id: id, sort_order: index })))
+        .execute();
+      await audit(req, 'estimate.created', 'booking', id, trx);
+      return { id, registration };
+    });
+  const body: EstimateSavedResponse = { id, message: `Estimate created for ${registration}.` };
+  res.status(201).json(body);
+});
+
+const bookInSchema = endsAfterStart(z.object(slotFields));
+
+/**
+ * "Book into diary": gives an estimate that has no booking its technician and times, confirms it and opens its job
+ * card (with the default health checks), exactly as a quick booking would.
+ */
+estimatesRouter.post('/:id/book', requireRole(ROLE_GROUPS.frontDesk), async (req, res) => {
+  const id = idParam(req);
+  const slot = parseBody(bookInSchema, req);
+  const companyId = company(req).id;
+  await assertActiveTechnician(slot.technician_id, companyId);
+
+  const registration = await db()
+    .transaction()
+    .execute(async (trx) => {
+      // Lock the row so two people booking the same estimate can't both succeed.
+      const estimate = await trx
+        .selectFrom('bookings as b')
+        .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
+        .select(['b.starts_at', 'v.registration'])
+        .where('b.id', '=', id)
+        .where('b.company_id', '=', companyId)
+        .forUpdate('b')
+        .executeTakeFirst();
+      if (!estimate) throw notFound('Estimate');
+      if (estimate.starts_at) throw new HttpError(409, 'This estimate is already booked into the diary.');
+      await trx
+        .updateTable('bookings')
+        .set({ ...slot, status: 'confirmed' })
+        .where('id', '=', id)
+        .where('company_id', '=', companyId)
+        .execute();
+      await ensureJobCard(companyId, id, trx);
+      await audit(req, 'estimate.booked', 'booking', id, trx);
+      return estimate.registration;
+    });
+  const body: EstimateSavedResponse = { id, date: slot.starts_at.slice(0, 10), message: `${registration} booked into the diary.` };
+  res.json(body);
 });
 
 /**

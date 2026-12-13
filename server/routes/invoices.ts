@@ -10,7 +10,7 @@ import { isoTimestamp } from '../db/sql';
 import { audit } from '../lib/audit';
 import { HttpError, idParam, notFound, parseBody } from '../lib/http';
 import { assertDraft, issueInvoice, lockInvoice } from '../lib/invoices';
-import { invoiceFor } from '../lib/job-lifecycle';
+import { invoiceFor, notBookedYet } from '../lib/job-lifecycle';
 import { todayLocal } from '../lib/time';
 
 // Port of invoices.php, invoice.php, create-invoice.php and record-payment.php.
@@ -191,12 +191,13 @@ invoicesRouter.post('/', requireRole(ROLE_GROUPS.frontDesk), async (req, res) =>
     .execute(async (trx) => {
       const booking = await trx
         .selectFrom('bookings')
-        .select('id')
+        .select(['id', 'starts_at'])
         .where('id', '=', bookingId)
         .where('company_id', '=', companyId)
         .forUpdate()
         .executeTakeFirst();
       if (!booking) throw notFound('Booking');
+      if (!booking.starts_at) throw notBookedYet(bookingId);
 
       const existing = await invoiceFor(trx, companyId, bookingId);
       if (existing) throw new HttpError(409, 'An invoice already exists for this booking.', { invoiceId: existing.id });

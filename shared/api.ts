@@ -59,7 +59,8 @@ export interface TechnicianOption {
 
 export interface DashboardJob {
   id: number;
-  starts_at: string;
+  /** Null for an estimate not yet booked into the diary (pending authorisations). */
+  starts_at: string | null;
   job_type: string;
   full_name: string;
   registration: string;
@@ -192,7 +193,8 @@ export interface Vehicle {
 
 export interface VehicleJourney {
   id: number;
-  starts_at: string;
+  /** Null for an estimate not yet booked into the diary. */
+  starts_at: string | null;
   job_type: string;
   status: BookingStatus;
   workflow_stage: WorkflowStage;
@@ -220,19 +222,22 @@ export interface CustomerOption {
 // Search ---------------------------------------------------------------------
 
 export interface SearchResult {
-  type: 'Customer' | 'Vehicle' | 'Booking';
+  /** 'Estimate' is an estimate not yet booked into the diary (it has no booking to edit). */
+  type: 'Customer' | 'Vehicle' | 'Booking' | 'Estimate';
   id: number;
   title: string;
   subtitle: string;
 }
 
 // Estimates (an estimate is a booking plus its estimate_items) --------------------
+// An estimate not yet booked into the diary has no technician or times (starts_at null, status 'draft').
 
 export interface EstimateListRow {
   id: number;
   customer: string;
   registration: string;
   job_type: string;
+  starts_at: string | null;
   estimate_total: number;
   status: BookingStatus;
   authorisation_status: AuthorisationStatus;
@@ -250,7 +255,9 @@ export interface EstimateDetailResponse {
   estimate: {
     id: number;
     job_type: string;
-    starts_at: string;
+    starts_at: string | null;
+    ends_at: string | null;
+    technician: string | null;
     status: BookingStatus;
     authorisation_status: AuthorisationStatus;
     notes: string | null;
@@ -265,6 +272,13 @@ export interface EstimateDetailResponse {
   totals: { subtotal: number; vat: number; total: number };
   invoice: { id: number; status: InvoiceStatus } | null;
   jobStatus: JobCardStatus | null;
+}
+
+/** POST /api/estimates and POST /api/estimates/:id/book. `date` (YYYY-MM-DD) is the diary day, after booking. */
+export interface EstimateSavedResponse {
+  id: number;
+  message: string;
+  date?: string;
 }
 
 // Job cards (addressed by booking id, like the PHP job-card.php?booking_id=) ------
@@ -377,12 +391,8 @@ export interface CustomerLookupResult {
 }
 
 /** POST /api/bookings/quick: book an existing vehicle, or register a new one (for a new or existing customer). */
-export type QuickBookingRequest = {
-  job_type: string;
-  technician_id: number | string;
-  starts_at: string;
-  ends_at: string;
-} & (
+/** The vehicle for a new job (quick booking, new estimate): one on file, or a new one for an existing or new customer. */
+export type VehicleChoiceRequest =
   | { vehicle_mode: 'existing'; vehicle_id: number }
   | {
       vehicle_mode: 'new';
@@ -393,8 +403,29 @@ export type QuickBookingRequest = {
       customer_id?: number | null;
       customer_name?: string;
       customer_phone?: string;
-    }
-);
+    };
+
+export type QuickBookingRequest = {
+  job_type: string;
+  technician_id: number | string;
+  starts_at: string;
+  ends_at: string;
+} & VehicleChoiceRequest;
+
+/** POST /api/estimates: an estimate with no booking yet. */
+export type NewEstimateRequest = {
+  job_type: string;
+  notes: string;
+  /** Numbers may arrive as form strings; the server coerces them. */
+  items: { item_type?: EstimateItemType; description: string; quantity: number | string; unit_price: number | string; vat_rate: number | string }[];
+} & VehicleChoiceRequest;
+
+/** POST /api/estimates/:id/book */
+export interface BookEstimateRequest {
+  technician_id: number | string;
+  starts_at: string;
+  ends_at: string;
+}
 
 // Documents (print / PDF / email of estimates and invoices) ---------------------------
 

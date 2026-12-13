@@ -159,6 +159,68 @@ button.primary:disabled {
 .editor-form > .error {
   margin-top: 16px;
 }
+/* New estimate: the vehicle tabs and fields (shared with the diary's New booking modal) inside the page form. */
+.editor-form > .mode-switch,
+.editor-form > .booking-vehicle {
+  margin-left: 22px;
+  margin-right: 22px;
+}
+.editor-form > .booking-vehicle label {
+  margin-top: 13px;
+}
+.editor-form .hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Estimate page: when it is booked, or the "Book into diary" form for an estimate with no booking. */
+.record-head p.estimate-booking {
+  margin: 4px 0 0;
+}
+.book-in {
+  width: min(820px, calc(100% - 50px));
+  box-sizing: border-box;
+  margin: 25px auto 0;
+  padding: 18px 20px;
+  border: 1px solid #b9d2f3;
+  border-radius: 10px;
+  background: #f4f8ff;
+  scroll-margin-top: 20px;
+}
+.book-in h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.book-in p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.book-in form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.book-in label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.book-in input,
+.book-in select {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 10px;
+  background: #fff;
+}
+.book-in form > .primary {
+  justify-self: end;
+  height: 40px;
+  padding: 0 18px;
+}
 .line-editor {
   margin-top: 22px;
   border: 1px solid var(--line);

@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from 'express';
-import { sql } from 'kysely';
+import { sql, type NotNull } from 'kysely';
 import multer from 'multer';
 import { z } from 'zod';
 import type { JobCardResponse } from '../../shared/api';
@@ -10,7 +10,7 @@ import { isoTimestamp } from '../db/sql';
 import { audit } from '../lib/audit';
 import { HttpError, idParam, notFound, parseBody } from '../lib/http';
 import { ensureJobCard, findJobCardId } from '../lib/job-cards';
-import { invoiceFor, reopenBooking } from '../lib/job-lifecycle';
+import { assertScheduled, invoiceFor, reopenBooking } from '../lib/job-lifecycle';
 import { deleteFile, openFile, saveFile, sniffImageType } from '../lib/storage';
 
 // Port of job-card.php, job-action.php, inspection-action.php, job-record-action.php and job-photo.php.
@@ -24,6 +24,7 @@ const workshopOnly = requireRole(ROLE_GROUPS.workshop);
 jobCardsRouter.get('/:bookingId', async (req, res) => {
   const bookingId = idParam(req, 'bookingId');
   const companyId = company(req).id;
+  await assertScheduled(db(), companyId, bookingId);
 
   const booking = await db()
     .selectFrom('bookings as b')
@@ -33,6 +34,7 @@ jobCardsRouter.get('/:bookingId', async (req, res) => {
     .select(['b.id', 'b.job_type', 'b.starts_at', 'b.status', 'b.authorisation_status', 'c.full_name', 'v.registration', 'v.make_model', 't.name as technician'])
     .where('b.id', '=', bookingId)
     .where('b.company_id', '=', companyId)
+    .$narrowType<{ starts_at: NotNull }>()
     .executeTakeFirst();
   if (!booking) throw notFound('Booking');
 

@@ -130,10 +130,11 @@ export interface BookingsTable {
   company_id: number;
   customer_id: number;
   vehicle_id: number;
-  technician_id: number;
+  /** technician_id, starts_at and ends_at are all null for an estimate not yet booked (status 'draft'). */
+  technician_id: number | null;
   job_type: string;
-  starts_at: WallClock;
-  ends_at: WallClock;
+  starts_at: WallClock | null;
+  ends_at: WallClock | null;
   status: Generated<BookingStatus>;
   authorisation_status: Generated<AuthorisationStatus>;
   authorised_at: NullableTimestamptz;

@@ -70,7 +70,14 @@ Source app: `../b4` (procedural PHP + MySQL). Port one module at a time; each mo
   `bookings.estimate_total` is kept equal to the VAT-inclusive total of the lines.
 - **Estimate authorisation** cannot go back from approved to sent (PHP only hid the buttons). Editing estimates is
   limited to owner/manager/advisor, like authorising them (PHP let any member edit).
-- **"Create estimate"** goes to the diary with an explanation (estimates are bookings; PHP silently redirected).
+- **Estimates without a booking.** "Create estimate" opens a form (`/estimates/new`, `POST /api/estimates`) that
+  picks the vehicle as the diary's New booking does (on file, or a new vehicle for an existing or new customer) and
+  prices the work. It is stored as a `draft` booking with no technician or times (migration 008 makes them nullable,
+  all-or-nothing, and only for drafts). It can be sent, approved, printed and emailed as usual. "Book into diary" on
+  the estimate (`POST /api/estimates/:id/book`) sets the technician and times, confirms it and opens the job card.
+  Until then it is left out of the diary, board and dashboard counts. Job cards, board moves, booking edits and
+  invoices refuse it with a 409 that points back to the estimate. Search lists it as an Estimate. (PHP, and earlier
+  versions of this app, only created estimates from a diary booking.)
 - **Job cards** are created automatically for new bookings, with the four default health checks. Bookings without
   one (older data) show an "Open job card" button instead of PHP's "Job card not found". PHP only created job cards
   from the workshop board, and only the original seed data had health-check items.

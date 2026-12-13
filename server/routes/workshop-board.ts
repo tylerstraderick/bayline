@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sql } from 'kysely';
+import { sql, type NotNull } from 'kysely';
 import { z } from 'zod';
 import type { BoardJob, WorkshopBoardResponse } from '../../shared/api';
 import { ROLE_GROUPS, WORKFLOW_STAGES, type JobCardStatus, type WorkflowStage } from '../../shared/domain';
@@ -8,7 +8,7 @@ import { db } from '../db';
 import { audit } from '../lib/audit';
 import { idParam, notFound, parseBody } from '../lib/http';
 import { ensureJobCard } from '../lib/job-cards';
-import { reopenBooking } from '../lib/job-lifecycle';
+import { assertScheduled, reopenBooking } from '../lib/job-lifecycle';
 import { addDays, todayLocal } from '../lib/time';
 
 // Port of workshop-board.php + workshop-status-action.php.
@@ -29,6 +29,8 @@ workshopBoardRouter.get('/', async (req, res) => {
     .where('b.status', '<>', 'cancelled')
     .where((eb) => eb.or([eb('b.workflow_stage', '<>', 'collected'), eb('b.starts_at', '>=', since)]))
     .orderBy('b.starts_at')
+    // The technician join already leaves out estimates not yet booked.
+    .$narrowType<{ starts_at: NotNull }>()
     .execute();
   const body: WorkshopBoardResponse = { jobs };
   res.json(body);
@@ -55,6 +57,7 @@ workshopBoardRouter.post('/:bookingId', requireRole(ROLE_GROUPS.workshop), async
   await db()
     .transaction()
     .execute(async (trx) => {
+      await assertScheduled(trx, companyId, bookingId, 'Job');
       // Moving a finished job back to a working stage reopens it (refused once it has been invoiced).
       if (!finished) await reopenBooking(trx, companyId, bookingId);
       const updated = await trx

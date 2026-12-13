@@ -12,7 +12,7 @@ import { DocumentPrintPage } from './pages/document-print';
 import { PurchaseOrderFormPage, PurchaseOrderPage, PurchaseOrdersPage } from './pages/purchase-orders';
 import { StockFormPage, StockItemPage, StockPage } from './pages/stock';
 import { SupplierFormPage, SuppliersPage } from './pages/suppliers';
-import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimateRedirect } from './pages/estimates';
+import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimatePage } from './pages/estimates';
 import { InvoicePage, InvoicesPage } from './pages/invoices';
 import { JobCardPage } from './pages/job-card';
 import { LoginPage } from './pages/login';
@@ -69,7 +69,7 @@ export function App() {
         <Route path="vehicles/:id" element={<VehiclePage />} />
         <Route path="vehicles/:id/edit" element={<VehicleFormPage />} />
         <Route path="estimates" element={<EstimatesPage />} />
-        <Route path="estimates/new" element={<NewEstimateRedirect />} />
+        <Route path="estimates/new" element={<NewEstimatePage />} />
         <Route path="estimates/:id" element={<EstimatePage />} />
         <Route path="estimates/:id/edit" element={<EstimateFormPage />} />
         <Route path="job-cards/:bookingId" element={<JobCardPage />} />
