@@ -1,4 +1,4 @@
-import type { Kysely, Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import { normalisePartNumber, type StockAction } from '../../shared/domain';
 import { config } from '../config';
 import { db } from '../db';
@@ -78,8 +78,36 @@ export interface MatchedLine {
   stock_item_id: number | null;
 }
 
-/** Matches a read invoice to the company's records. Unmatched parts with a part number become new stock items. */
-export async function matchRead(executor: Executor, companyId: number, read: ReadInvoice) {
+/** Records that this supplier's part number is the given stock item, so later invoices and orders match it. */
+export async function rememberPartNumber(trx: Executor, companyId: number, supplierId: number, partNumber: string | null, stockItemId: number) {
+  const key = normalisePartNumber(partNumber).slice(0, 80);
+  if (!key) return;
+  await trx
+    .insertInto('supplier_part_numbers')
+    .values({ company_id: companyId, supplier_id: supplierId, part_number: key, stock_item_id: stockItemId })
+    .onConflict((conflict) =>
+      conflict.columns(['company_id', 'supplier_id', 'part_number']).doUpdateSet({ stock_item_id: stockItemId, updated_at: sql<Date>`now()` }),
+    )
+    .execute();
+}
+
+/** The company's part numbers for this supplier that were matched to stock items before (normalised → item id). */
+export async function rememberedPartNumbers(executor: Executor, companyId: number, supplierId: number | null): Promise<Map<string, number>> {
+  if (supplierId === null) return new Map();
+  const rows = await executor
+    .selectFrom('supplier_part_numbers')
+    .select(['part_number', 'stock_item_id'])
+    .where('company_id', '=', companyId)
+    .where('supplier_id', '=', supplierId)
+    .execute();
+  return new Map(rows.map((row) => [row.part_number, row.stock_item_id]));
+}
+
+/**
+ * Matches a read invoice to the company's records. Unmatched parts with a part number become new stock items.
+ * knownSupplierId: the supplier is already known (an invoice the supplier sent itself), so don't match it by name.
+ */
+export async function matchRead(executor: Executor, companyId: number, read: ReadInvoice, knownSupplierId?: number) {
   const suppliers = await executor.selectFrom('suppliers').select(['id', 'name', 'account_reference']).where('company_id', '=', companyId).execute();
   const nameKey = read.supplier_name ? supplierKey(read.supplier_name) : '';
   const accountKey = normalisePartNumber(read.supplier_account);
@@ -87,7 +115,7 @@ export async function matchRead(executor: Executor, companyId: number, read: Rea
     (nameKey && suppliers.find((row) => supplierKey(row.name) === nameKey)) ||
     (accountKey && suppliers.find((row) => normalisePartNumber(row.account_reference) === accountKey)) ||
     null;
-  const supplierId = supplier ? supplier.id : null;
+  const supplierId = knownSupplierId ?? (supplier ? supplier.id : null);
 
   let purchaseOrderId: number | null = null;
   const orderId = purchaseOrderIdFrom(read.order_reference);
@@ -103,18 +131,7 @@ export async function matchRead(executor: Executor, companyId: number, read: Rea
   }
 
   const items = await executor.selectFrom('stock_items').select(['id', 'sku', 'name', 'supplier_id', 'is_active']).where('company_id', '=', companyId).execute();
-  const remembered = new Map(
-    supplierId === null
-      ? []
-      : (
-          await executor
-            .selectFrom('supplier_part_numbers')
-            .select(['part_number', 'stock_item_id'])
-            .where('company_id', '=', companyId)
-            .where('supplier_id', '=', supplierId)
-            .execute()
-        ).map((row) => [row.part_number, row.stock_item_id] as const),
-  );
+  const remembered = await rememberedPartNumbers(executor, companyId, supplierId);
   const lines = read.lines.map((line): MatchedLine => {
     if (line.line_type === 'charge') return { ...line, stock_action: 'none', stock_item_id: null };
     const item = findStockItem(items, line.part_number, line.description, supplierId, remembered);

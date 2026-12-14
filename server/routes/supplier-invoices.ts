@@ -3,7 +3,7 @@ import { sql, type Transaction } from 'kysely';
 import multer from 'multer';
 import { z } from 'zod';
 import type { SupplierInvoiceLine, SupplierInvoiceListRow, SupplierInvoiceResponse } from '../../shared/api';
-import { ROLE_GROUPS, STOCK_ACTIONS, SUPPLIER_INVOICE_LINE_TYPES, normalisePartNumber, purchaseOrderRef } from '../../shared/domain';
+import { ROLE_GROUPS, STOCK_ACTIONS, SUPPLIER_INVOICE_LINE_TYPES, purchaseOrderRef } from '../../shared/domain';
 import { company, requireRole, userId } from '../auth/middleware';
 import { db } from '../db';
 import { isoTimestamp } from '../db/sql';
@@ -17,6 +17,7 @@ import {
   READ_STARTED_ACTION,
   READ_TIMEOUT_MS,
   readAllowanceLeft,
+  rememberPartNumber,
   readsToday,
   replaceLines,
   startRead,
@@ -48,6 +49,7 @@ supplierInvoicesRouter.get('/', async (req, res) => {
       'i.invoice_number',
       'i.invoice_date',
       'i.read_status',
+      'i.source',
       eb.fn.count<number>('l.id').as('line_count'),
       sql<number>`coalesce(sum(round(l.quantity * l.unit_cost, 2)), 0)`.as('net'),
       isoTimestamp('i.created_at').as('created_at'),
@@ -87,6 +89,7 @@ supplierInvoicesRouter.get('/:id', async (req, res) => {
       'i.file_name',
       'i.mime_type',
       'i.file_size',
+      'i.source',
       'i.read_status',
       'i.read_error',
       'i.read_started_at',
@@ -489,16 +492,7 @@ async function receive(trx: Transaction<Database>, companyId: number, invoiceId:
         .execute();
     }
     // Remember the match so this supplier's part number finds the same item on the next invoice.
-    const partKey = normalisePartNumber(line.part_number);
-    if (partKey) {
-      await trx
-        .insertInto('supplier_part_numbers')
-        .values({ company_id: companyId, supplier_id: supplierId, part_number: partKey.slice(0, 80), stock_item_id: item.id })
-        .onConflict((conflict) =>
-          conflict.columns(['company_id', 'supplier_id', 'part_number']).doUpdateSet({ stock_item_id: item.id, updated_at: sql<Date>`now()` }),
-        )
-        .execute();
-    }
+    await rememberPartNumber(trx, companyId, supplierId, line.part_number, item.id);
     if (stockItemId !== line.stock_item_id || action !== line.stock_action) {
       await trx
         .updateTable('supplier_invoice_lines')
@@ -570,7 +564,7 @@ async function save(req: Parameters<RequestHandler>[0], id: number | null, input
         if (id === null) {
           ({ id: invoiceId } = await trx
             .insertInto('supplier_invoices')
-            .values({ ...header, company_id: companyId, created_by: userId(req) })
+            .values({ ...header, company_id: companyId, created_by: userId(req), source: 'manual' })
             .returning('id')
             .executeTakeFirstOrThrow());
         } else {

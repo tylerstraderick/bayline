@@ -215,6 +215,41 @@ export function supplierInvoiceTotals(lines: readonly { quantity: number; unit_c
 
 /** Pennies of rounding allowed between the lines and the totals printed on a supplier invoice. */
 export const INVOICE_TOTAL_TOLERANCE = 0.05;
+export const SUPPLIER_INVOICE_SOURCES = ['scan', 'manual', 'supplier'] as const;
+export type SupplierInvoiceSource = (typeof SUPPLIER_INVOICE_SOURCES)[number];
+
+// Supplier trade account connections (server/lib/supplier-connections.ts). Which providers can be used is decided by
+// the server (an adapter exists and is turned on): GET /api/supplier-connections lists them.
+export const SUPPLIER_PROVIDERS = ['test', 'napa', 'euro_car_parts'] as const;
+export type SupplierProvider = (typeof SUPPLIER_PROVIDERS)[number];
+export interface SupplierCredentialField {
+  key: string;
+  label: string;
+  secret?: boolean;
+  hint?: string;
+}
+const tradeAccountFields: SupplierCredentialField[] = [
+  { key: 'account_number', label: 'Trade account number' },
+  { key: 'api_key', label: 'API key or password', secret: true },
+];
+export const SUPPLIER_PROVIDER_INFO: Record<SupplierProvider, { label: string; fields: SupplierCredentialField[] }> = {
+  test: {
+    label: 'Test supplier (made-up catalogue)',
+    fields: [
+      { key: 'account_number', label: 'Trade account number', hint: 'Any value.' },
+      { key: 'api_key', label: 'API key', secret: true, hint: 'Any value; "invalid" is refused.' },
+    ],
+  },
+  napa: { label: 'NAPA', fields: tradeAccountFields },
+  euro_car_parts: { label: 'Euro Car Parts', fields: tradeAccountFields },
+};
+export const SUPPLIER_ORDER_STATUS_LABELS = {
+  placed: 'Placed with supplier',
+  dispatched: 'Dispatched',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled by supplier',
+} as const;
+export type SupplierOrderStatus = keyof typeof SUPPLIER_ORDER_STATUS_LABELS;
 
 /** Quantity that brings an item back up to twice its reorder level (at least 1). Used to pre-fill "Order more". */
 export function suggestedOrderQuantity(quantity: number, reorderLevel: number): number {

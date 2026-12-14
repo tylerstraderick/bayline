@@ -287,6 +287,12 @@ export function SupplierInvoicePage() {
                   </button>
                 )}
               </div>
+            ) : invoice.source === 'supplier' ? (
+              <p className="notice-info">
+                Sent electronically by {invoice.supplier ?? 'the supplier'}
+                {invoice.purchase_order_id ? ` for ${purchaseOrderRef(invoice.purchase_order_id)}` : ''}. Check it against what was delivered, then receive it
+                into stock.
+              </p>
             ) : null
           }
           readAgainError={readAgain.error}
@@ -476,11 +482,13 @@ function InvoiceEditor({
         <header>
           <div>
             <Link to="/stock/invoices">Back to supplier invoices</Link>
-            <h2>{invoice?.file ? 'Check the invoice' : 'Enter supplier invoice'}</h2>
+            <h2>{invoice?.file || invoice?.source === 'supplier' ? 'Check the invoice' : 'Enter supplier invoice'}</h2>
             <p>
-              {invoice?.read_status === 'done'
-                ? 'Compare each line with the scan and correct anything that was misread. Choose what happens to each part when it is received.'
-                : 'Enter the lines as printed, with unit costs excluding VAT.'}
+              {invoice?.source === 'supplier'
+                ? 'Check the lines against what was delivered. Choose what happens to each part when it is received.'
+                : invoice?.read_status === 'done'
+                  ? 'Compare each line with the scan and correct anything that was misread. Choose what happens to each part when it is received.'
+                  : 'Enter the lines as printed, with unit costs excluding VAT.'}
             </p>
           </div>
         </header>
@@ -709,7 +717,8 @@ function InvoiceEditor({
 function ReceivedInvoice({ data }: { data: SupplierInvoiceResponse }) {
   const { invoice, lines } = data;
   const totals = supplierInvoiceTotals(lines);
-  const needPrices = lines.filter((line) => line.stock_action === 'new' && line.stock_item_id && line.stock_sale_price === 0);
+  // New parts, including ones created when they were added to an order from the supplier's catalogue.
+  const needPrices = lines.filter((line) => line.line_type === 'part' && line.stock_item_id && line.stock_sale_price === 0);
   return (
     <>
       <section className="record-head">
@@ -736,12 +745,13 @@ function ReceivedInvoice({ data }: { data: SupplierInvoiceResponse }) {
               </a>
             </>
           )}
+          {invoice.source === 'supplier' && ' · Sent electronically by the supplier'}
         </p>
       </section>
       {needPrices.length > 0 && (
         <div className="notice-warning si-new-parts">
           <span>
-            New stock item{needPrices.length === 1 ? '' : 's'} without a sale price:{' '}
+            Stock item{needPrices.length === 1 ? '' : 's'} without a sale price:{' '}
             {needPrices.map((line, index) => (
               <span key={line.id}>
                 {index > 0 && ', '}

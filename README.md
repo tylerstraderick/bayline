@@ -84,6 +84,20 @@ have `INVOICE_READS_PER_DAY` scans read (default 50). In development `INVOICE_RE
 invoice for every upload; `none` keeps uploads and leaves the lines to be typed in. Scans are stored under
 `STORAGE_DIR/supplier-invoices`.
 
+### Supplier trade accounts (ordering parts)
+
+Each garage can link its own trade account with a supplier (the owner does this on the supplier's page). Once it's
+linked, Parts & stock → Order parts searches that supplier's catalogue at the garage's trade prices. Parts are added to
+a draft purchase order, and placing the order sends it to the supplier. "Check with supplier" on the order fetches its
+status, and any invoice the supplier has issued electronically becomes a draft supplier invoice, checked and received
+into stock like a scanned one.
+
+Set `SUPPLIER_CREDENTIALS_KEY` (base64 of 32 random bytes, `openssl rand -base64 32`) to encrypt the account details
+garages enter. Keep it safe: changing it means every garage has to link its accounts again. Each supplier needs its
+own adapter in `server/lib/suppliers/`. NAPA and Euro Car Parts are listed as coming soon until their APIs are
+available. In development, `SUPPLIER_TEST_PROVIDER=on` offers "Test supplier", a made-up catalogue. Any account
+number works with it, and the API key `invalid` is refused.
+
 ### HR
 
 National Insurance numbers are encrypted with `HR_ENCRYPTION_KEY`: base64 of exactly 32 random bytes, e.g.

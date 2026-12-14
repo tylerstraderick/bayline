@@ -9,6 +9,9 @@ import type {
   JobCardStatus,
   PartsStatus,
   PurchaseOrderStatus,
+  SupplierInvoiceSource,
+  SupplierOrderStatus,
+  SupplierProvider,
   ReminderStatus,
   ReminderType,
   WorkflowStage,
@@ -259,6 +262,7 @@ export interface SupplierInvoicesTable {
   created_at: Timestamptz;
   received_at: NullableTimestamptz;
   received_by: number | null;
+  source: Generated<SupplierInvoiceSource>;
 }
 
 export interface SupplierInvoiceLinesTable {
@@ -286,6 +290,20 @@ export interface SupplierPartNumbersTable {
   updated_at: Timestamptz;
 }
 
+export interface SupplierConnectionsTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number;
+  provider: SupplierProvider;
+  credentials: string;
+  account_name: string;
+  status: Generated<'active' | 'failed'>;
+  last_error: string | null;
+  connected_by: number | null;
+  connected_at: Timestamptz;
+  checked_at: NullableTimestamptz;
+}
+
 export interface PurchaseOrdersTable {
   id: Id;
   company_id: number;
@@ -296,6 +314,11 @@ export interface PurchaseOrdersTable {
   notes: string | null;
   received_at: NullableTimestamptz;
   created_at: Timestamptz;
+  supplier_order_ref: string | null;
+  sent_at: NullableTimestamptz;
+  supplier_status: SupplierOrderStatus | null;
+  supplier_status_note: string | null;
+  supplier_checked_at: NullableTimestamptz;
 }
 
 export interface PurchaseOrderItemsTable {
@@ -307,6 +330,7 @@ export interface PurchaseOrderItemsTable {
   quantity: number;
   received_quantity: Generated<number>;
   unit_cost: Generated<number>;
+  supplier_part_number: string | null;
 }
 
 export interface InvoicesTable {
@@ -577,6 +601,7 @@ export interface Database {
   supplier_invoices: SupplierInvoicesTable;
   supplier_invoice_lines: SupplierInvoiceLinesTable;
   supplier_part_numbers: SupplierPartNumbersTable;
+  supplier_connections: SupplierConnectionsTable;
   invoices: InvoicesTable;
   invoice_items: InvoiceItemsTable;
   payments: PaymentsTable;

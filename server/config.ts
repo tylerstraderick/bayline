@@ -71,6 +71,14 @@ const schema = z.object({
   INVOICE_READER_MODEL: z.string().default('claude-opus-5-5'),
   // Scans each garage can have read per day (each read is a paid API call).
   INVOICE_READS_PER_DAY: z.coerce.number().int().min(0).default(50),
+  // Supplier trade account connections. Encrypts the account details garages enter: base64 of exactly 32 random bytes.
+  // Empty = trade accounts can't be connected.
+  SUPPLIER_CREDENTIALS_KEY: z.string().default(''),
+  // "on" offers a made-up test supplier to connect to (development and tests). Real suppliers get an adapter each.
+  SUPPLIER_TEST_PROVIDER: z
+    .enum(['on', 'off'])
+    .default('off')
+    .transform((value) => value === 'on'),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('true')

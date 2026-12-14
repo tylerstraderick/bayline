@@ -28,6 +28,9 @@ export default defineConfig({
       DVLA_TRANSPORT: 'fake',
       // A made-up invoice for every scan; tests of the Claude reader switch to "claude" and mock fetch.
       INVOICE_READER: 'fake',
+      // The made-up test supplier, and a key for its encrypted account details ("abcdef0123456789" twice).
+      SUPPLIER_TEST_PROVIDER: 'on',
+      SUPPLIER_CREDENTIALS_KEY: 'YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=',
     },
   },
 });

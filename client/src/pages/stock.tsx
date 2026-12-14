@@ -21,6 +21,7 @@ export function useCanManageStock() {
 
 /** Parts / Suppliers / Purchase orders / Supplier invoices tabs (the PHP stock page linked these as buttons). */
 export function StockSubnav() {
+  const { features } = useSession();
   return (
     <nav className="page-subnav" aria-label="Stock sections">
       <NavLink to="/stock" end className={({ isActive }) => (isActive ? 'active' : '')}>
@@ -35,6 +36,11 @@ export function StockSubnav() {
       <NavLink to="/stock/invoices" className={({ isActive }) => (isActive ? 'active' : '')}>
         Supplier invoices
       </NavLink>
+      {features.supplierConnections && (
+        <NavLink to="/stock/order-parts" className={({ isActive }) => (isActive ? 'active' : '')}>
+          Order parts
+        </NavLink>
+      )}
     </nav>
   );
 }

@@ -16,6 +16,9 @@ import type {
   PaymentMethod,
   PartsStatus,
   PurchaseOrderStatus,
+  SupplierInvoiceSource,
+  SupplierOrderStatus,
+  SupplierProvider,
   ReminderStatus,
   ReminderType,
   SmsStatus,
@@ -55,6 +58,8 @@ export interface AppFeatures {
   dvla: boolean;
   /** Reading supplier invoices from a scan or PDF (INVOICE_READER). */
   invoiceReader: boolean;
+  /** Linking supplier trade accounts to search and order parts (a provider is available and SUPPLIER_CREDENTIALS_KEY is set). */
+  supplierConnections: boolean;
 }
 
 export interface HeaderSummary {
@@ -604,6 +609,8 @@ export interface PurchaseOrderLine {
   quantity: number;
   received_quantity: number;
   unit_cost: number;
+  /** The supplier's part number, sent with the order. */
+  supplier_part_number: string | null;
 }
 
 export interface PurchaseOrderResponse {
@@ -620,9 +627,64 @@ export interface PurchaseOrderResponse {
     received_at: string | null;
     notes: string | null;
     created_at: string;
+    /** Set once the order was sent through the supplier connection. */
+    supplier_order_ref: string | null;
+    sent_at: string | null;
+    supplier_status: SupplierOrderStatus | null;
+    supplier_status_note: string | null;
+    supplier_checked_at: string | null;
   };
   lines: PurchaseOrderLine[];
   total: number;
+  /** The supplier's trade account connection, when there is one. */
+  connection: { provider: SupplierProvider; account_name: string; status: SupplierConnectionStatus } | null;
+  /** Supplier invoices linked to this order. */
+  invoices: { id: number; invoice_number: string | null; status: SupplierInvoiceStatus; source: SupplierInvoiceSource }[];
+}
+
+// Supplier trade account connections ----------------------------------------------------
+
+export type SupplierConnectionStatus = 'active' | 'failed';
+
+export interface SupplierConnectionRow {
+  supplier_id: number;
+  supplier: string;
+  provider: SupplierProvider;
+  account_name: string;
+  status: SupplierConnectionStatus;
+  last_error: string | null;
+  connected_at: string;
+  checked_at: string | null;
+}
+
+export interface SupplierConnectionsResponse {
+  /** Trade accounts can be connected on this server. */
+  enabled: boolean;
+  providers: { provider: SupplierProvider; available: boolean }[];
+  connections: SupplierConnectionRow[];
+}
+
+export interface SupplierConnectRequest {
+  provider: SupplierProvider;
+  credentials: Record<string, string>;
+}
+
+export interface CatalogPartRow {
+  part_number: string;
+  description: string;
+  brand: string | null;
+  unit_cost: number;
+  available: number | null;
+  delivery: string | null;
+  /** The garage's own stock item for this part, when it has one. */
+  stock: { id: number; name: string; sku: string; quantity: number } | null;
+}
+
+export interface AddToOrderResponse {
+  purchase_order_id: number;
+  stock_item_id: number;
+  /** The part wasn't in stock yet, so a stock item was created (sale price to set). */
+  new_item: boolean;
 }
 
 // Supplier invoices -------------------------------------------------------------------
@@ -638,6 +700,7 @@ export interface SupplierInvoiceListRow {
   invoice_number: string | null;
   invoice_date: string | null;
   read_status: InvoiceReadStatus;
+  source: SupplierInvoiceSource;
   line_count: number;
   /** Net total of the lines. */
   net: number;
@@ -680,6 +743,7 @@ export interface SupplierInvoiceResponse {
     gross_total: number | null;
     notes: string | null;
     file: { name: string; mime_type: string; size: number } | null;
+    source: SupplierInvoiceSource;
     read_status: InvoiceReadStatus;
     read_error: string | null;
     created_at: string;

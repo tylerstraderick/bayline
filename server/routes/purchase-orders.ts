@@ -3,11 +3,12 @@ import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { PurchaseOrderListRow, PurchaseOrderResponse } from '../../shared/api';
 import { PURCHASE_ORDER_STATUSES, ROLE_GROUPS, purchaseOrderRef } from '../../shared/domain';
-import { company, requireRole } from '../auth/middleware';
+import { company, requireRole, userId } from '../auth/middleware';
 import { db } from '../db';
 import { isoTimestamp } from '../db/sql';
 import type { Database } from '../db/types';
 import { audit } from '../lib/audit';
+import { checkPurchaseOrder, sendPurchaseOrder } from '../lib/supplier-connections';
 import { HttpError, idParam, notFound, parseBody } from '../lib/http';
 import { isIsoDate } from '../lib/time';
 
@@ -65,20 +66,45 @@ purchaseOrdersRouter.get('/:id', async (req, res) => {
       isoTimestamp('p.received_at').as('received_at'),
       'p.notes',
       isoTimestamp('p.created_at').as('created_at'),
+      'p.supplier_order_ref',
+      isoTimestamp('p.sent_at').as('sent_at'),
+      'p.supplier_status',
+      'p.supplier_status_note',
+      isoTimestamp('p.supplier_checked_at').as('supplier_checked_at'),
     ])
     .where('p.id', '=', id)
     .where('p.company_id', '=', companyId)
     .executeTakeFirst();
   if (!order) throw notFound('Purchase order');
+  const connection =
+    (await db()
+      .selectFrom('supplier_connections')
+      .select(['provider', 'account_name', 'status'])
+      .where('company_id', '=', companyId)
+      .where('supplier_id', '=', order.supplier_id)
+      .executeTakeFirst()) ?? null;
+  const invoices = await db()
+    .selectFrom('supplier_invoices')
+    .select(['id', 'invoice_number', 'status', 'source'])
+    .where('company_id', '=', companyId)
+    .where('purchase_order_id', '=', id)
+    .orderBy('id')
+    .execute();
   const lines = await db()
     .selectFrom('purchase_order_items as i')
     .leftJoin('stock_items as st', (join) => join.onRef('st.id', '=', 'i.stock_item_id').onRef('st.company_id', '=', 'i.company_id'))
-    .select(['i.id', 'i.stock_item_id', 'st.sku', 'i.description', 'i.quantity', 'i.received_quantity', 'i.unit_cost'])
+    .select(['i.id', 'i.stock_item_id', 'st.sku', 'i.description', 'i.quantity', 'i.received_quantity', 'i.unit_cost', 'i.supplier_part_number'])
     .where('i.purchase_order_id', '=', id)
     .where('i.company_id', '=', companyId)
     .orderBy('i.id')
     .execute();
-  const body: PurchaseOrderResponse = { order, lines, total: round2(lines.reduce((sum, line) => sum + line.quantity * line.unit_cost, 0)) };
+  const body: PurchaseOrderResponse = {
+    order,
+    lines,
+    total: round2(lines.reduce((sum, line) => sum + line.quantity * line.unit_cost, 0)),
+    connection,
+    invoices,
+  };
   res.json(body);
 });
 
@@ -102,12 +128,21 @@ const orderSchema = z.object({
         stock_item_id: z.coerce.number({ message: 'Choose a part.' }).int().positive('Choose a part.'),
         quantity: z.coerce.number().positive('Quantity must be more than zero.').max(99_999).transform(round2),
         unit_cost: z.coerce.number().min(0, "The cost can't be negative.").max(9_999_999).transform(round2),
+        /** The supplier's part number (from its catalogue); sent with the order instead of the stock SKU. */
+        supplier_part_number: z
+          .string()
+          .trim()
+          .max(80)
+          .nullish()
+          .transform((value) => value || null),
       }),
     )
     .min(1, 'Add at least one part to order.')
     .max(100),
   /** true = place the order now; false = save as a draft. */
   place: z.boolean().default(false),
+  /** With place: send it to the supplier through the trade account connection. */
+  send: z.boolean().default(false),
 });
 type OrderInput = z.infer<typeof orderSchema>;
 
@@ -143,6 +178,7 @@ async function writeLines(trx: Transaction<Database>, companyId: number, orderId
         description: names.get(line.stock_item_id)!.slice(0, 180),
         quantity: line.quantity,
         unit_cost: line.unit_cost,
+        supplier_part_number: line.supplier_part_number,
       })),
     )
     .execute();
@@ -180,7 +216,8 @@ purchaseOrdersRouter.post('/', frontDesk, async (req, res) => {
         .returning('id')
         .executeTakeFirstOrThrow();
       await writeLines(trx, companyId, orderId, input, names);
-      await audit(req, input.place ? 'purchase_order.placed' : 'purchase_order.created', 'purchase_order', orderId, trx);
+      if (input.place && input.send) await sendPurchaseOrder(trx, companyId, orderId);
+      await audit(req, placedAction(input), 'purchase_order', orderId, trx);
       return orderId;
     });
   res.status(201).json({ id });
@@ -210,23 +247,38 @@ purchaseOrdersRouter.put('/:id', frontDesk, async (req, res) => {
         .where('company_id', '=', companyId)
         .execute();
       await writeLines(trx, companyId, id, input, names);
-      await audit(req, input.place ? 'purchase_order.placed' : 'purchase_order.saved', 'purchase_order', id, trx);
+      if (input.place && input.send) await sendPurchaseOrder(trx, companyId, id);
+      await audit(req, input.place ? placedAction(input) : 'purchase_order.saved', 'purchase_order', id, trx);
     });
   res.json({ id });
 });
 
+const placedAction = (input: { place: boolean; send: boolean }) =>
+  input.place ? (input.send ? 'purchase_order.sent' : 'purchase_order.placed') : 'purchase_order.created';
+
+/** Place a draft: send it to the supplier through its trade account connection, or just mark it ordered. */
 purchaseOrdersRouter.post('/:id/place', frontDesk, async (req, res) => {
   const id = idParam(req);
+  const { send } = parseBody(z.object({ send: z.boolean().default(false) }), req);
   const companyId = company(req).id;
   await db()
     .transaction()
     .execute(async (trx) => {
       const order = await lockOrder(trx, companyId, id);
       if (order.status !== 'draft') throw new HttpError(409, 'This order has already been placed.');
-      await trx.updateTable('purchase_orders').set({ status: 'ordered', ordered_at: sql<Date>`now()` }).where('id', '=', id).execute();
-      await audit(req, 'purchase_order.placed', 'purchase_order', id, trx);
+      if (send) await sendPurchaseOrder(trx, companyId, id);
+      else await trx.updateTable('purchase_orders').set({ status: 'ordered', ordered_at: sql<Date>`now()` }).where('id', '=', id).execute();
+      await audit(req, placedAction({ place: true, send }), 'purchase_order', id, trx);
     });
   res.json({ id });
+});
+
+/** Ask the supplier how a sent order is getting on; invoices it has issued become draft supplier invoices. */
+purchaseOrdersRouter.post('/:id/check-supplier', frontDesk, async (req, res) => {
+  const id = idParam(req);
+  const result = await checkPurchaseOrder(company(req).id, id, userId(req));
+  for (const invoiceId of result.invoices) await audit(req, 'supplier_invoice.received_from_supplier', 'supplier_invoice', invoiceId);
+  res.json(result);
 });
 
 const receiveSchema = z.object({

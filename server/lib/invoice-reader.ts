@@ -68,7 +68,9 @@ const extraction = z.object({
   vat_total: z.number().nullable(),
   gross_total: z.number().nullable(),
 });
-type Extraction = z.infer<typeof extraction>;
+/** What a reader or a supplier API hands over, before tidy(). */
+export type InvoiceExtraction = z.infer<typeof extraction>;
+type Extraction = InvoiceExtraction;
 
 const SYSTEM = `You read supplier invoices for a UK car repair garage, so the parts on them can be added to the garage's stock. The document is a scan, photo or PDF from a motor factor or parts supplier.
 
