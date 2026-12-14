@@ -10,7 +10,6 @@ export function useJobCategory(jobType: string, saved: JobCategory | null = null
   const suggestion = guessJobCategory(jobType);
   return {
     value: chosen ?? suggestion ?? ('' as const),
-    suggested: chosen === null && suggestion !== null,
     choose: setChosen,
   };
 }
@@ -28,7 +27,6 @@ export function JobCategoryField({ category, error }: { category: ReturnType<typ
           </option>
         ))}
       </select>
-      {category.suggested && <small className="hint">Suggested from the job type. Change it if it’s wrong.</small>}
     </Field>
   );
 }

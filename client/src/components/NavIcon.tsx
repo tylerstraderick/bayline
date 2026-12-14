@@ -44,6 +44,13 @@ const PATHS = {
       <path d="M3.3 7 12 12l8.7-5M12 22V12" />
     </>
   ),
+  money: (
+    <>
+      <rect x="2" y="6" width="20" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6 10v4M18 10v4" />
+    </>
+  ),
   team: (
     <>
       <circle cx="12" cy="8" r="4" />

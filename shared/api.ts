@@ -1029,3 +1029,95 @@ export interface RotaResponse {
   absences: Pick<AbsenceEvent, 'id' | 'technician_id' | 'absence_type' | 'status' | 'starts_on' | 'ends_on'>[];
   canManage: boolean;
 }
+
+// Owner money view (GET /api/money) ----------------------------------------------------------------------------
+
+export interface MoneySplit {
+  net: number;
+  vat: number;
+  gross: number;
+}
+
+export interface MoneyCategoryRow {
+  job_category: JobCategory;
+  /** Jobs with an invoice issued in the period. */
+  jobs: number;
+  labour: number;
+  parts: number;
+  other: number;
+  /** Net invoiced (ex VAT) for the cost types shown. */
+  net: number;
+  /** Stock parts used on those jobs, at the cost recorded when they were used. */
+  parts_cost: number;
+  /** net - parts_cost (no labour cost: wages aren't recorded). */
+  gross_profit: number;
+  /** Paid so far against those invoices (whole invoices, VAT included). */
+  paid: number;
+}
+
+export interface MoneyInvoiceRow {
+  id: number;
+  invoice_number: string;
+  issued_on: string;
+  due_at: string | null;
+  status: InvoiceStatus;
+  booking_id: number;
+  job_type: string;
+  job_category: JobCategory;
+  full_name: string;
+  registration: string;
+  /** Net of the cost types shown. */
+  net: number;
+  /** The whole invoice. */
+  total: number;
+  paid: number;
+  balance: number;
+}
+
+export interface MoneyPaymentRow {
+  id: number;
+  paid_on: string;
+  amount: number;
+  method: PaymentMethod;
+  reference: string | null;
+  invoice_id: number;
+  invoice_number: string;
+  job_category: JobCategory;
+  full_name: string;
+}
+
+export interface MoneyBillRow {
+  id: number;
+  bill_date: string;
+  invoice_number: string | null;
+  supplier: string | null;
+  /** Net of the line types shown (parts lines, and charges such as delivery). */
+  parts: number;
+  charges: number;
+  net: number;
+  gross: number;
+}
+
+export interface MoneyReportResponse {
+  from: string;
+  to: string;
+  today: string;
+  category: JobCategory | null;
+  cost_type: EstimateItemType | null;
+  /** Invoices issued in the period (by issue date), for the cost types shown. */
+  invoiced: MoneySplit & { count: number; by_type: Record<EstimateItemType, number> };
+  /** Payments taken in the period (by payment date). Payments aren't split by cost type. */
+  received: { total: number; count: number; by_method: Record<PaymentMethod, number> };
+  /** Issued invoices not yet fully paid, as of today (any issue date). */
+  outstanding: { total: number; count: number; overdue: number; overdue_count: number };
+  /** Received supplier bills dated in the period (invoice date, else the day they were received). */
+  bills: MoneySplit & { count: number; parts: number; charges: number };
+  /** Stock parts used on the jobs invoiced in the period, at cost. */
+  parts_cost: number;
+  categories: MoneyCategoryRow[];
+  invoices: MoneyInvoiceRow[];
+  payments: MoneyPaymentRow[];
+  bill_rows: MoneyBillRow[];
+  /** A list was cut at the row limit (totals still cover everything). */
+  truncated: boolean;
+}

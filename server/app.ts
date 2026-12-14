@@ -23,6 +23,7 @@ import { stockRouter } from './routes/stock';
 import { supplierConnectionsRouter } from './routes/supplier-connections';
 import { supplierInvoicesRouter } from './routes/supplier-invoices';
 import { suppliersRouter } from './routes/suppliers';
+import { moneyRouter } from './routes/money';
 import { searchRouter } from './routes/search';
 import { vehiclesRouter } from './routes/vehicles';
 import { workshopBoardRouter } from './routes/workshop-board';
@@ -112,6 +113,7 @@ function apiRouter() {
   app.use('/purchase-orders', purchaseOrdersRouter);
   app.use('/supplier-invoices', supplierInvoicesRouter);
   app.use('/supplier-connections', supplierConnectionsRouter);
+  app.use('/money', moneyRouter);
   app.use('/search', searchRouter);
   app.use('/team', teamRouter);
   app.use('/absences', absencesRouter);
