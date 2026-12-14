@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { sql } from 'kysely';
+import { sql, type NotNull } from 'kysely';
 import { z } from 'zod';
 import type { BoardJob, WorkshopBoardResponse } from '../../shared/api';
 import { ROLE_GROUPS, WORKFLOW_STAGES, type JobCardStatus, type WorkflowStage } from '../../shared/domain';
@@ -8,7 +8,7 @@ import { db } from '../db';
 import { audit } from '../lib/audit';
 import { idParam, notFound, parseBody } from '../lib/http';
 import { ensureJobCard } from '../lib/job-cards';
-import { reopenBooking } from '../lib/job-lifecycle';
+import { assertScheduled, reopenBooking } from '../lib/job-lifecycle';
 import { addDays, todayLocal } from '../lib/time';
 
 // Port of workshop-board.php + workshop-status-action.php.
@@ -24,11 +24,13 @@ workshopBoardRouter.get('/', async (req, res) => {
     .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
     .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
     .innerJoin('technicians as t', (join) => join.onRef('t.id', '=', 'b.technician_id').onRef('t.company_id', '=', 'b.company_id'))
-    .select(['b.id', 'b.workflow_stage', 'b.job_type', 'b.starts_at', 'c.full_name', 'v.registration', 'v.make_model', 't.name as technician'])
+    .select(['b.id', 'b.workflow_stage', 'b.job_type', 'b.job_category', 'b.starts_at', 'c.full_name', 'v.registration', 'v.make_model', 't.name as technician'])
     .where('b.company_id', '=', company(req).id)
     .where('b.status', '<>', 'cancelled')
     .where((eb) => eb.or([eb('b.workflow_stage', '<>', 'collected'), eb('b.starts_at', '>=', since)]))
     .orderBy('b.starts_at')
+    // The technician join already leaves out estimates not yet booked.
+    .$narrowType<{ starts_at: NotNull }>()
     .execute();
   const body: WorkshopBoardResponse = { jobs };
   res.json(body);
@@ -55,6 +57,7 @@ workshopBoardRouter.post('/:bookingId', requireRole(ROLE_GROUPS.workshop), async
   await db()
     .transaction()
     .execute(async (trx) => {
+      await assertScheduled(trx, companyId, bookingId, 'Job');
       // Moving a finished job back to a working stage reopens it (refused once it has been invoiced).
       if (!finished) await reopenBooking(trx, companyId, bookingId);
       const updated = await trx

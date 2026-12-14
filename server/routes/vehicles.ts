@@ -1,14 +1,16 @@
 import { Router } from 'express';
 import { sql } from 'kysely';
 import { z } from 'zod';
-import type { VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../shared/api';
+import type { DvlaLookupResponse, VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../shared/api';
 import { ROLE_GROUPS } from '../../shared/domain';
 import { company, requireRole } from '../auth/middleware';
 import { db } from '../db';
 import { isoTimestamp } from '../db/sql';
 import { audit } from '../lib/audit';
 import { requireCompanyCapacity } from '../lib/capacity';
+import { dvlaColumns, dvlaRegistration, lookupDvla, tryLookupDvla } from '../lib/dvla';
 import { findVehicleByRegistration, lookupVehicles } from '../lib/lookup';
+import { todayLocal } from '../lib/time';
 import { HttpError, idParam, isForeignKeyViolation, isUniqueViolation, notFound, parseBody } from '../lib/http';
 
 export const vehiclesRouter = Router();
@@ -23,6 +25,8 @@ const vehicleSchema = z.object({
     .max(16, 'Registrations are at most 16 characters.'),
   make_model: z.string().trim().min(1, 'Enter the make and model.').max(120),
   mileage: z.coerce.number().int().min(0).max(2_000_000).nullable().optional().transform((value) => value ?? null),
+  // The form looked the registration up with DVLA: save DVLA's details (from the cache) with the vehicle.
+  dvla_lookup: z.union([z.boolean(), z.enum(['true', 'false'])]).optional().transform((value) => value === true || value === 'true'),
 });
 
 async function assertCustomerInCompany(customerId: number, companyId: number) {
@@ -56,6 +60,7 @@ vehiclesRouter.get('/', async (req, res) => {
       'c.full_name as customer',
       eb.fn.coalesce('v.mileage', sql<number>`0`).as('mileage'),
       isoTimestamp('v.created_at').as('created_at'),
+      'v.mot_expiry_date',
     ])
     .where('v.company_id', '=', company(req).id)
     .orderBy('v.registration')
@@ -67,6 +72,16 @@ vehiclesRouter.get('/', async (req, res) => {
 vehiclesRouter.get('/lookup', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : '';
   res.json({ rows: await lookupVehicles(company(req).id, q) });
+});
+
+/**
+ * DVLA lookup for the vehicle forms ("Look up" next to the registration). Nothing is saved here; the form sends
+ * dvla_lookup with the vehicle and the server stores DVLA's (cached) answer. Must be registered before '/:id'.
+ */
+vehiclesRouter.get('/dvla', async (req, res) => {
+  const registration = typeof req.query.registration === 'string' ? req.query.registration.slice(0, 20) : '';
+  const body: DvlaLookupResponse = { vehicle: await lookupDvla(registration, company(req).id) };
+  res.json(body);
 });
 
 /** Same registration with different spacing ("AB12CDE" vs "AB12 CDE") is the same car. */
@@ -93,6 +108,15 @@ vehiclesRouter.get('/:id', async (req, res) => {
       'v.make_model',
       'v.mileage',
       isoTimestamp('v.created_at').as('created_at'),
+      'v.colour',
+      'v.year_of_manufacture',
+      'v.fuel_type',
+      'v.engine_capacity',
+      'v.mot_status',
+      'v.mot_expiry_date',
+      'v.tax_status',
+      'v.tax_due_date',
+      isoTimestamp('v.dvla_checked_at').as('dvla_checked_at'),
       'c.full_name as customer_name',
     ])
     .where('v.id', '=', id)
@@ -110,6 +134,7 @@ vehiclesRouter.get('/:id', async (req, res) => {
       'b.id',
       'b.starts_at',
       'b.job_type',
+      'b.job_category',
       'b.status',
       'b.workflow_stage',
       'b.authorisation_status',
@@ -128,19 +153,20 @@ vehiclesRouter.get('/:id', async (req, res) => {
     .orderBy('b.starts_at', 'desc')
     .execute();
 
-  const body: VehicleDetailResponse = { vehicle, journeys };
+  const body: VehicleDetailResponse = { vehicle, journeys, today: todayLocal() };
   res.json(body);
 });
 
 vehiclesRouter.post('/', async (req, res) => {
-  const values = parseBody(vehicleSchema, req);
+  const { dvla_lookup, ...values } = parseBody(vehicleSchema, req);
   const companyId = company(req).id;
   await assertCustomerInCompany(values.customer_id, companyId);
   await assertRegistrationFree(companyId, values.registration);
   await requireCompanyCapacity(companyId, 'vehicle');
+  const dvla = dvla_lookup ? await tryLookupDvla(values.registration, companyId) : null;
   const { id } = await db()
     .insertInto('vehicles')
-    .values({ ...values, company_id: companyId })
+    .values({ ...values, ...(dvla ? dvlaColumns(dvla) : {}), company_id: companyId })
     .returning('id')
     .executeTakeFirstOrThrow()
     .catch(duplicateRegistration);
@@ -150,13 +176,25 @@ vehiclesRouter.post('/', async (req, res) => {
 
 vehiclesRouter.put('/:id', async (req, res) => {
   const id = idParam(req);
-  const values = parseBody(vehicleSchema, req);
+  const { dvla_lookup, ...values } = parseBody(vehicleSchema, req);
   const companyId = company(req).id;
   await assertCustomerInCompany(values.customer_id, companyId);
   await assertRegistrationFree(companyId, values.registration, id);
+  const current = await db()
+    .selectFrom('vehicles')
+    .select('registration')
+    .where('id', '=', id)
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  if (!current) throw notFound('Vehicle');
+  // DVLA's details belong to a registration: a corrected registration drops the old ones (or replaces them, if the
+  // form looked the new one up).
+  const registrationChanged = dvlaRegistration(current.registration) !== dvlaRegistration(values.registration);
+  const dvla = dvla_lookup ? await tryLookupDvla(values.registration, companyId) : null;
+  const dvlaValues = dvla ? dvlaColumns(dvla) : registrationChanged ? dvlaColumns(null) : {};
   const result = await db()
     .updateTable('vehicles')
-    .set(values)
+    .set({ ...values, ...dvlaValues })
     .where('id', '=', id)
     .where('company_id', '=', companyId)
     .executeTakeFirst()
@@ -164,6 +202,25 @@ vehiclesRouter.put('/:id', async (req, res) => {
   if (!result.numUpdatedRows) throw notFound('Vehicle');
   await audit(req, 'vehicle.saved', 'vehicle', id);
   res.json({ id });
+});
+
+/** "Refresh from DVLA" on the vehicle page: fetches the current record and saves it. */
+vehiclesRouter.post('/:id/dvla', async (req, res) => {
+  const id = idParam(req);
+  const companyId = company(req).id;
+  const vehicle = await db()
+    .selectFrom('vehicles')
+    .select('registration')
+    .where('id', '=', id)
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  if (!vehicle) throw notFound('Vehicle');
+  const dvla = await lookupDvla(vehicle.registration, companyId);
+  if (!dvla) throw new HttpError(404, `DVLA has no record of ${vehicle.registration}. Check the registration is right.`);
+  await db().updateTable('vehicles').set(dvlaColumns(dvla)).where('id', '=', id).where('company_id', '=', companyId).execute();
+  await audit(req, 'vehicle.dvla_refreshed', 'vehicle', id);
+  const body: DvlaLookupResponse = { vehicle: dvla };
+  res.json(body);
 });
 
 vehiclesRouter.delete('/:id', requireRole(ROLE_GROUPS.ownerOnly), async (req, res) => {

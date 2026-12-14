@@ -90,7 +90,7 @@ function DashboardContent({ data, firstName }: { data: DashboardResponse; firstN
                         </span>
                         <span>
                           {job.job_type}
-                          <small>{timeOf(job.starts_at)}</small>
+                          <small>{job.starts_at ? timeOf(job.starts_at) : 'Not booked'}</small>
                         </span>
                         <em>›</em>
                       </Link>

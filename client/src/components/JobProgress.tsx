@@ -23,6 +23,8 @@ export interface JobState {
   booking_status: BookingStatus;
   job_status: JobCardStatus | null;
   invoice: { id: number; status: InvoiceStatus } | null;
+  /** False for an estimate not yet booked into the diary: it has no job card until it is. Defaults to true. */
+  booked?: boolean;
 }
 
 /** The five-step progress rail. "done" steps are ticked; the current step is highlighted. */
@@ -58,6 +60,7 @@ export function NextStep({ state, here }: { state: JobState; here: 'estimate' | 
   const frontDesk = (ROLE_GROUPS.frontDesk as readonly string[]).includes(company.role);
   const { current } = jobProgress({ ...state, invoice_status: state.invoice?.status ?? null });
   const id = state.bookingId;
+  const booked = state.booked !== false;
 
   const authorise = useMutation({
     mutationFn: (action: 'send' | 'approve') => api.post(`/estimates/${id}/workflow`, { action }),
@@ -72,7 +75,7 @@ export function NextStep({ state, here }: { state: JobState; here: 'estimate' | 
     onError: () => invalidateJobState(queryClient),
   });
 
-  const jobCardLink = here !== 'job-card' && (
+  const jobCardLink = booked && here !== 'job-card' && (
     <Link className="secondary-link" to={`/job-cards/${id}`}>
       Open job card
     </Link>
@@ -110,6 +113,22 @@ export function NextStep({ state, here }: { state: JobState; here: 'estimate' | 
       );
       break;
     case 'workshop':
+      if (!booked) {
+        message = 'Approved. Book the work into the diary to open its job card.';
+        primary =
+          here === 'estimate' ? (
+            frontDesk && (
+              <a className="primary button-link" href="#book-in">
+                Book into diary
+              </a>
+            )
+          ) : (
+            <Link className="primary button-link" to={`/estimates/${id}`}>
+              Book from the estimate
+            </Link>
+          );
+        break;
+      }
       message =
         state.job_status === 'in_progress' || state.job_status === 'paused' || state.job_status === 'awaiting_parts'
           ? 'Work is under way in the workshop.'

@@ -159,6 +159,68 @@ button.primary:disabled {
 .editor-form > .error {
   margin-top: 16px;
 }
+/* New estimate: the vehicle tabs and fields (shared with the diary's New booking modal) inside the page form. */
+.editor-form > .mode-switch,
+.editor-form > .booking-vehicle {
+  margin-left: 22px;
+  margin-right: 22px;
+}
+.editor-form > .booking-vehicle label {
+  margin-top: 13px;
+}
+.editor-form .hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Estimate page: when it is booked, or the "Book into diary" form for an estimate with no booking. */
+.record-head p.estimate-booking {
+  margin: 4px 0 0;
+}
+.book-in {
+  width: min(820px, calc(100% - 50px));
+  box-sizing: border-box;
+  margin: 25px auto 0;
+  padding: 18px 20px;
+  border: 1px solid #b9d2f3;
+  border-radius: 10px;
+  background: #f4f8ff;
+  scroll-margin-top: 20px;
+}
+.book-in h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.book-in p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.book-in form {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.book-in label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.book-in input,
+.book-in select {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 0 10px;
+  background: #fff;
+}
+.book-in form > .primary {
+  justify-self: end;
+  height: 40px;
+  padding: 0 18px;
+}
 .line-editor {
   margin-top: 22px;
   border: 1px solid var(--line);
@@ -1232,4 +1294,700 @@ td.positive,
 .reminder-form .reminder-suggestion {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* DVLA lookup (client/src/components/Dvla.tsx) ------------------------------------------------------------ */
+.with-lookup {
+  display: flex;
+  gap: 8px;
+}
+.with-lookup > input {
+  flex: 1;
+  min-width: 0;
+}
+.dvla-lookup-button {
+  flex: none;
+  padding: 0 14px;
+  border: 1px solid #b9d2f3;
+  border-radius: 7px;
+  background: #f4f8ff;
+  color: #1f5fae;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dvla-lookup-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.dvla-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #eef7f1;
+  color: #24553a;
+  font-size: 12px;
+}
+.dvla-result small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.dvla-result.missing {
+  background: #fff6e5;
+  color: #7a4d00;
+}
+.editor-form-note {
+  margin: 0 22px;
+}
+.dvla-panel {
+  display: grid;
+  gap: 12px;
+  margin: 18px 30px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.dvla-panel.empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dvla-panel h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.dvla-panel p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.dvla-panel dl {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 14px;
+  margin: 0;
+}
+.dvla-panel dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dvla-panel dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.dvla-panel footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0f4;
+}
+.dvla-panel footer small {
+  color: var(--muted);
+}
+.dvla-panel footer > span {
+  display: flex;
+  gap: 8px;
+}
+.dvla-panel footer button {
+  height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .dvla-panel {
+    margin: 14px 12px 0;
+  }
+  .dvla-panel dl {
+    grid-template-columns: 1fr;
+  }
+  .dvla-panel.empty {
+    display: grid;
+  }
+}
+
+/* app.css hides horizontal overflow on html and body, which makes body a scroll container that never scrolls and so
+   breaks position: sticky. clip hides the overflow the same way without creating a scroll container. */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Supplier invoices: list statuses, upload, and the review form beside the scan ------------------------------ */
+.status.si-draft {
+  background: #fff1d9;
+  color: #986410;
+}
+.status.si-reading {
+  background: #e8f1ff;
+  color: #245eaa;
+}
+.status.si-failed {
+  background: #fdecea;
+  color: #a33320;
+}
+.status.si-received {
+  background: #e6f5ec;
+  color: #1f7a45;
+}
+.si-upload {
+  width: min(700px, 100%);
+  margin-top: 20px;
+  padding-bottom: 22px;
+}
+.si-upload > header {
+  display: block;
+  padding: 22px 22px 18px;
+}
+.si-upload h2 {
+  margin: 0 0 6px;
+}
+.si-upload > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.si-upload > .error {
+  margin: 16px 22px 0;
+}
+.si-drop {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 6px;
+  margin: 18px 22px 0;
+  padding: 44px 20px;
+  border: 2px dashed #c9d3e0;
+  border-radius: 10px;
+  background: #fbfcfe;
+  text-align: center;
+  cursor: pointer;
+}
+.si-drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.si-drop strong {
+  font-size: 16px;
+  color: var(--navy);
+}
+.si-drop span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.si-drop:hover,
+.si-drop.dragging,
+.si-drop:focus-within {
+  border-color: var(--orange);
+  background: #fff7f3;
+}
+.si-drop.busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+.si-manual {
+  margin: 14px 22px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.si-review {
+  display: grid;
+  gap: 18px;
+  align-items: start;
+}
+.si-review .si-editor {
+  width: 100%;
+  margin-top: 0;
+  box-sizing: border-box;
+}
+.si-preview {
+  display: grid;
+  overflow: hidden;
+}
+.si-preview header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  font-size: 12px;
+}
+.si-preview header span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.si-preview header a {
+  flex: none;
+  color: #2769c6;
+  font-weight: 700;
+  text-decoration: none;
+}
+.si-preview img {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  background: #f1f4f8;
+}
+.si-preview iframe {
+  width: 100%;
+  height: 460px;
+  border: 0;
+  background: #f1f4f8;
+}
+.si-preview small {
+  padding: 6px 14px;
+  color: var(--muted);
+}
+/* Wide screens: the scan stays in view beside the form while checking it line by line. */
+@media (min-width: 1400px) {
+  .si-review:not(.no-scan) {
+    grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  }
+  .si-preview {
+    position: sticky;
+    top: 16px;
+  }
+  .si-preview img {
+    max-height: calc(100vh - 120px);
+  }
+  .si-preview iframe {
+    height: calc(100vh - 120px);
+  }
+}
+.si-editor > header {
+  display: block;
+  padding: 18px 22px;
+}
+.si-editor > header a {
+  font-size: 12px;
+  color: #2769c6;
+  text-decoration: none;
+}
+.si-editor > header h2 {
+  margin: 10px 0 6px;
+}
+.si-editor > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.si-editor > .notice-warning,
+.si-editor > .error {
+  margin: 16px 22px 0;
+}
+.si-editor > .form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.si-editor > .si-header-row,
+.si-editor > .si-printed {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.si-editor > .si-supplier-hint {
+  margin: 8px 22px 0;
+}
+.estimate-line.si-line {
+  grid-template-columns: 96px minmax(110px, 0.8fr) minmax(160px, 1.6fr) 76px 112px 72px 92px 40px;
+}
+.si-lines .si-line:not(.estimate-line-head) {
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--line);
+}
+/* Second row of each line: what receiving does with it. */
+.si-line .si-stock {
+  grid-column: 2 / -1;
+  display: grid;
+  gap: 4px;
+}
+.si-stock label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0;
+}
+.si-line .si-stock .field-label {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.si-stock .field-error {
+  grid-column: 2;
+}
+.si-stock .hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+@container (max-width: 980px) {
+  .estimate-line.si-line {
+    grid-template-columns: 84px minmax(90px, 0.8fr) minmax(120px, 1.4fr) 64px 100px 60px 84px 36px;
+    gap: 8px;
+  }
+}
+@container (max-width: 720px) {
+  .si-lines .estimate-line-head {
+    display: none;
+  }
+  .estimate-line.si-line {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+  }
+  .si-line > label:nth-child(3),
+  .si-line .si-stock {
+    grid-column: 1 / -1;
+  }
+  .si-line .field-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    font-size: 12px;
+  }
+  .si-stock label {
+    grid-template-columns: 1fr;
+  }
+  .si-line .line-net {
+    justify-content: flex-start;
+  }
+  .si-line .line-net::before {
+    content: 'Net\00a0';
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .si-line .line-remove {
+    justify-self: end;
+  }
+}
+@media (max-width: 700px) {
+  .si-editor > .form-row,
+  .si-editor > .si-header-row,
+  .si-editor > .si-printed {
+    grid-template-columns: 1fr;
+  }
+}
+.si-reading-panel {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 24px;
+  text-align: center;
+}
+.si-reading-panel h2 {
+  margin: 6px 0 0;
+}
+.si-reading-panel p {
+  max-width: 420px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.si-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid #e3e9f1;
+  border-top-color: var(--orange);
+  border-radius: 50%;
+  animation: si-spin 0.9s linear infinite;
+}
+@keyframes si-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-spinner {
+    animation-duration: 3s;
+  }
+}
+.si-new-parts {
+  margin: 16px 30px 0;
+}
+
+/* Supplier trade accounts: the panel on the supplier page, the order parts search, and sent orders ------------ */
+.status.sc-active {
+  background: #edf8f0;
+  color: #27703a;
+}
+.status.sc-failed {
+  background: #fff0ed;
+  color: #a33320;
+}
+td .status.sc-active,
+td .status.sc-failed {
+  margin-left: 6px;
+}
+.status.sc-order-placed,
+.status.sc-order-dispatched {
+  background: #eaf2fd;
+  color: #2457a4;
+}
+.status.sc-order-delivered {
+  background: #edf8f0;
+  color: #27703a;
+}
+.status.sc-order-cancelled {
+  background: #fff0ed;
+  color: #a33320;
+}
+.notice-info {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef5fc;
+  color: #365878;
+  font-size: 12px;
+}
+.sc-panel {
+  width: min(700px, 100%);
+  margin-top: 18px;
+  padding: 20px 22px;
+}
+.sc-panel label,
+.sc-search-form label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sc-panel input,
+.sc-panel select,
+.sc-search-form input,
+.sc-search-form select {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 11px;
+  font-size: 14px;
+}
+.sc-form > label,
+.sc-form > .form-row {
+  margin-top: 14px;
+}
+.sc-form .hint {
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sc-panel > header {
+  padding: 0 0 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sc-panel h3 {
+  margin: 0 0 4px;
+}
+.sc-panel > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sc-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+.sc-details dt {
+  color: var(--muted);
+}
+.sc-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+.sc-form {
+  margin-top: 14px;
+}
+.sc-form .hint {
+  display: block;
+  margin-top: 4px;
+}
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sc-order-link {
+  text-decoration: none;
+  margin-right: auto;
+  order: -1;
+  font-weight: 700;
+  color: #2769c6;
+}
+.sc-search {
+  margin: 22px 30px 0;
+  padding: 18px 20px;
+}
+.sc-search-form {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(200px, 2fr) minmax(120px, 0.8fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.sc-search-form > label {
+  margin: 0;
+}
+.sc-search-form > .primary {
+  height: 42px;
+}
+.sc-reg {
+  text-transform: uppercase;
+}
+.sc-draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f7fb;
+  font-size: 13px;
+}
+.sc-added {
+  margin: 14px 30px 0;
+  padding: 10px 13px;
+  border-radius: 7px;
+  background: #edf8f0;
+  color: #27703a;
+  font-size: 12px;
+}
+.sc-results td small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.sc-in {
+  color: #27703a;
+  font-weight: 700;
+}
+.sc-out {
+  color: #a33320;
+  font-weight: 700;
+}
+.sc-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-add label {
+  display: block;
+}
+.sc-add .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sc-add button {
+  white-space: nowrap;
+}
+.sc-add input {
+  width: 64px;
+  height: 34px;
+  text-align: right;
+}
+.po-supplier {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f7fb;
+  font-size: 13px;
+}
+.po-supplier p {
+  margin: 0;
+}
+.po-supplier small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.po-invoices {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .sc-search,
+  .sc-added {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+  .sc-search-form {
+    grid-template-columns: 1fr;
+  }
+  .sc-draft,
+  .po-supplier {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Section tabs scroll sideways on narrow screens instead of running off the edge (Stock has five). */
+.page-subnav {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.page-subnav a {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .page-subnav {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+/* Job category label beside a job type (diary detail, job card, workshop board, vehicle history). */
+.job-category {
+  display: inline-block;
+  margin: 2px 0 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #52627a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
 }

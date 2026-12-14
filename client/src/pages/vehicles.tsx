@@ -1,13 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import type { CustomerOption, VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../../shared/api';
-import { humanise } from '../../../shared/domain';
+import type { CustomerOption, Vehicle, VehicleDetailResponse, VehicleJourney, VehicleListRow } from '../../../shared/api';
+import { humanise, ROLE_GROUPS } from '../../../shared/domain';
 import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { EmptyState, Field, fieldError, FormError, formValues, LoadError, Loading } from '../components/common';
+import { DvlaLookupButton, DvlaLookupResult, DvlaPanel, useDvlaEnabled, useDvlaLookup } from '../components/Dvla';
 import { useNavigateWithFlash } from '../components/Flash';
 import { RecordList, type Column } from '../components/RecordList';
-import { addedDate, miles, money, shortDateTime } from '../format';
+import { addedDate, miles, money, shortDate, shortDateTime } from '../format';
+import { useSession } from '../session';
+import { jobCategoryLabel } from '../components/JobCategory';
 
 const LIST_KEY = ['vehicles'] as const;
 
@@ -24,6 +28,7 @@ const columns: Column<VehicleListRow>[] = [
     text: (row) => row.customer,
   },
   { label: 'Mileage', render: (row) => row.mileage },
+  { label: 'MOT due', render: (row) => (row.mot_expiry_date ? shortDate(row.mot_expiry_date) : '-') },
   { label: 'Added', render: (row) => addedDate(row.created_at) },
 ];
 
@@ -54,6 +59,8 @@ export function VehiclesPage() {
 export function VehiclePage() {
   const id = Number(useParams().id);
   const detail = useQuery({ queryKey: ['vehicles', id], queryFn: () => api.get<VehicleDetailResponse>(`/vehicles/${id}`) });
+  const { company } = useSession();
+  const canAddReminder = (ROLE_GROUPS.frontDesk as readonly string[]).includes(company.role);
 
   if (detail.isPending) return <AppLayout title="Vehicle" activeNav="/vehicles"><Loading /></AppLayout>;
   if (detail.isError) return <AppLayout title="Vehicle" activeNav="/vehicles"><LoadError error={detail.error} /></AppLayout>;
@@ -75,6 +82,7 @@ export function VehiclePage() {
           Edit vehicle
         </Link>
       </section>
+      <DvlaPanel vehicle={vehicle} today={detail.data.today} canAddReminder={canAddReminder} />
       <section className="journey-head">
         <div>
           <h2>Vehicle journey</h2>
@@ -100,6 +108,53 @@ export function VehiclePage() {
   );
 }
 
+/**
+ * Registration, mileage and make/model, with DVLA "Look up" when it is switched on. A successful lookup fills an
+ * empty make/model with the make and sends dvla_lookup, so the server saves DVLA's details with the vehicle.
+ */
+function VehicleIdentityFields({ record, error }: { record: Vehicle | undefined; error: unknown }) {
+  const dvlaEnabled = useDvlaEnabled();
+  const [registration, setRegistration] = useState(record?.registration ?? '');
+  const [makeModel, setMakeModel] = useState(record?.make_model ?? '');
+  const dvla = useDvlaLookup((found) => {
+    if (found.make) setMakeModel((current) => current.trim() || `${found.make} `);
+  });
+  const lookedUp = !!dvla.resultFor(registration);
+
+  return (
+    <>
+      <div className="form-row">
+        <Field label="Registration" error={fieldError(error, 'registration')}>
+          <span className={dvlaEnabled ? 'with-lookup' : undefined}>
+            <input
+              name="registration"
+              value={registration}
+              onChange={(event) => setRegistration(event.target.value.toUpperCase())}
+              required
+              maxLength={16}
+              className="plate-input"
+              autoComplete="off"
+            />
+            {dvlaEnabled && <DvlaLookupButton lookup={dvla} registration={registration} />}
+          </span>
+        </Field>
+        <Field label="Mileage" error={fieldError(error, 'mileage')}>
+          <input name="mileage" type="number" min={0} defaultValue={record?.mileage ?? ''} />
+        </Field>
+      </div>
+      {dvlaEnabled && (
+        <div className="editor-form-note">
+          <DvlaLookupResult lookup={dvla} registration={registration} />
+        </div>
+      )}
+      {lookedUp && <input type="hidden" name="dvla_lookup" value="true" />}
+      <Field label="Make and model" error={fieldError(error, 'make_model')}>
+        <input name="make_model" value={makeModel} onChange={(event) => setMakeModel(event.target.value)} required maxLength={120} />
+      </Field>
+    </>
+  );
+}
+
 // Estimate, job card and invoice pages are not ported yet; their links point at the routes they will use.
 function JourneyCard({ job }: { job: VehicleJourney }) {
   const authorised = job.authorisation_status === 'approved';
@@ -107,15 +162,20 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
   const invoiced = job.invoice_id !== null;
   const invoiceTotal = Number(job.invoice_total ?? 0);
   const paid = invoiced && job.paid_total > 0 && job.paid_total >= invoiceTotal;
+  // An estimate not yet booked into the diary has no time and no job card.
+  const booked = job.starts_at !== null;
 
   return (
     <article className="journey-card">
       <header>
         <div>
-          <time>{shortDateTime(job.starts_at)}</time>
+          {job.starts_at ? <time>{shortDateTime(job.starts_at)}</time> : <time>Not booked yet</time>}
           <h3>{job.job_type}</h3>
+          <span className="job-category">{jobCategoryLabel(job.job_category)}</span>
         </div>
-        <span className="journey-status">{humanise(job.workflow_stage).replace(/\b\w/g, (c) => c.toUpperCase())}</span>
+        <span className="journey-status">
+          {booked ? humanise(job.workflow_stage).replace(/\b\w/g, (c) => c.toUpperCase()) : 'Estimate only'}
+        </span>
       </header>
       <div className="journey-steps">
         <Link className="done" to={`/estimates/${job.id}`}>
@@ -128,11 +188,19 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
           <b>Authorisation</b>
           <small>{humanise(job.authorisation_status)}</small>
         </Link>
-        <Link className={jobStarted ? 'done' : ''} to={`/job-cards/${job.id}`}>
-          <i />
-          <b>Workshop</b>
-          <small>{job.job_status ? humanise(job.job_status) : 'Not started'}</small>
-        </Link>
+        {booked ? (
+          <Link className={jobStarted ? 'done' : ''} to={`/job-cards/${job.id}`}>
+            <i />
+            <b>Workshop</b>
+            <small>{job.job_status ? humanise(job.job_status) : 'Not started'}</small>
+          </Link>
+        ) : (
+          <span>
+            <i />
+            <b>Workshop</b>
+            <small>Not booked</small>
+          </span>
+        )}
         {invoiced ? (
           <Link className="done" to={`/invoices/${job.invoice_id}`}>
             <i />
@@ -154,7 +222,7 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
       </div>
       <footer>
         <Link to={`/estimates/${job.id}`}>Open estimate</Link>
-        <Link to={`/job-cards/${job.id}`}>Open job card</Link>
+        {booked && <Link to={`/job-cards/${job.id}`}>Open job card</Link>}
         {invoiced && <Link to={`/invoices/${job.invoice_id}`}>Open invoice</Link>}
       </footer>
     </article>
@@ -235,17 +303,7 @@ export function VehicleFormPage() {
                   ))}
                 </select>
               </Field>
-              <div className="form-row">
-                <Field label="Registration" error={fieldError(save.error, 'registration')}>
-                  <input name="registration" defaultValue={record?.registration ?? ''} required maxLength={16} />
-                </Field>
-                <Field label="Mileage" error={fieldError(save.error, 'mileage')}>
-                  <input name="mileage" type="number" min={0} defaultValue={record?.mileage ?? ''} />
-                </Field>
-              </div>
-              <Field label="Make and model" error={fieldError(save.error, 'make_model')}>
-                <input name="make_model" defaultValue={record?.make_model ?? ''} required maxLength={120} />
-              </Field>
+              <VehicleIdentityFields record={record} error={save.error} />
               <div className="form-actions">
                 <Link to={id ? `/vehicles/${id}` : '/vehicles'}>Cancel</Link>
                 <button className="primary" disabled={save.isPending}>

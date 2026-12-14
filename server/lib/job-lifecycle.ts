@@ -1,9 +1,28 @@
 import type { Kysely, Transaction } from 'kysely';
 import { isInvoiceIssued } from '../../shared/domain';
 import type { Database } from '../db/types';
-import { HttpError } from './http';
+import { HttpError, notFound } from './http';
 
 type Executor = Kysely<Database> | Transaction<Database>;
+
+/** 409 for an estimate that hasn't been booked into the diary (no technician or times yet). */
+export const notBookedYet = (bookingId: number) =>
+  new HttpError(409, "This estimate hasn't been booked into the diary yet. Book it from the estimate.", { estimateId: bookingId });
+
+/**
+ * Throws 404 if the booking isn't in the company, and 409 if it is an estimate not yet booked: job cards, the
+ * workshop board and booking edits only deal with jobs that are in the diary.
+ */
+export async function assertScheduled(executor: Executor, companyId: number, bookingId: number, entity = 'Booking') {
+  const booking = await executor
+    .selectFrom('bookings')
+    .select('starts_at')
+    .where('id', '=', bookingId)
+    .where('company_id', '=', companyId)
+    .executeTakeFirst();
+  if (!booking) throw notFound(entity);
+  if (!booking.starts_at) throw notBookedYet(bookingId);
+}
 
 /** The booking's invoice, if any (one per booking). */
 export async function invoiceFor(executor: Executor, companyId: number, bookingId: number) {

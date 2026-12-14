@@ -8,7 +8,11 @@ import type {
   EmploymentStatus,
   JobCardStatus,
   PartsStatus,
+  JobCategory,
   PurchaseOrderStatus,
+  SupplierInvoiceSource,
+  SupplierOrderStatus,
+  SupplierProvider,
   ReminderStatus,
   ReminderType,
   WorkflowStage,
@@ -101,6 +105,16 @@ export interface VehiclesTable {
   make_model: string;
   mileage: number | null;
   created_at: Timestamptz;
+  // From the DVLA Vehicle Enquiry Service (migration 009); all null until the vehicle is looked up.
+  colour: string | null;
+  year_of_manufacture: number | null;
+  fuel_type: string | null;
+  engine_capacity: number | null;
+  mot_status: string | null;
+  mot_expiry_date: DateOnly | null;
+  tax_status: string | null;
+  tax_due_date: DateOnly | null;
+  dvla_checked_at: NullableTimestamptz;
 }
 
 export interface TechniciansTable {
@@ -130,10 +144,12 @@ export interface BookingsTable {
   company_id: number;
   customer_id: number;
   vehicle_id: number;
-  technician_id: number;
+  /** technician_id, starts_at and ends_at are all null for an estimate not yet booked (status 'draft'). */
+  technician_id: number | null;
   job_type: string;
-  starts_at: WallClock;
-  ends_at: WallClock;
+  job_category: Generated<JobCategory>;
+  starts_at: WallClock | null;
+  ends_at: WallClock | null;
   status: Generated<BookingStatus>;
   authorisation_status: Generated<AuthorisationStatus>;
   authorised_at: NullableTimestamptz;
@@ -219,6 +235,75 @@ export interface StockMovementsTable {
   quantity: number;
   reference: string | null;
   created_at: Timestamptz;
+  unit_cost: number | null;
+  supplier_invoice_id: number | null;
+}
+
+export interface SupplierInvoicesTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number | null;
+  purchase_order_id: number | null;
+  status: Generated<'draft' | 'received'>;
+  invoice_number: string | null;
+  invoice_date: DateOnly | null;
+  order_reference: string | null;
+  net_total: number | null;
+  vat_total: number | null;
+  gross_total: number | null;
+  notes: string | null;
+  file_name: string | null;
+  stored_name: string | null;
+  mime_type: string | null;
+  file_size: number | null;
+  read_status: Generated<'none' | 'pending' | 'done' | 'failed'>;
+  read_error: string | null;
+  read_started_at: NullableTimestamptz;
+  supplier_name_read: string | null;
+  created_by: number | null;
+  created_at: Timestamptz;
+  received_at: NullableTimestamptz;
+  received_by: number | null;
+  source: Generated<SupplierInvoiceSource>;
+}
+
+export interface SupplierInvoiceLinesTable {
+  id: Id;
+  company_id: number;
+  supplier_invoice_id: number;
+  position: number;
+  line_type: Generated<'part' | 'charge'>;
+  part_number: string | null;
+  description: string;
+  quantity: number;
+  unit_cost: number;
+  vat_rate: Generated<number>;
+  stock_action: Generated<'existing' | 'new' | 'none'>;
+  stock_item_id: number | null;
+  purchase_order_item_id: number | null;
+}
+
+export interface SupplierPartNumbersTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number;
+  part_number: string;
+  stock_item_id: number;
+  updated_at: Timestamptz;
+}
+
+export interface SupplierConnectionsTable {
+  id: Id;
+  company_id: number;
+  supplier_id: number;
+  provider: SupplierProvider;
+  credentials: string;
+  account_name: string;
+  status: Generated<'active' | 'failed'>;
+  last_error: string | null;
+  connected_by: number | null;
+  connected_at: Timestamptz;
+  checked_at: NullableTimestamptz;
 }
 
 export interface PurchaseOrdersTable {
@@ -231,6 +316,11 @@ export interface PurchaseOrdersTable {
   notes: string | null;
   received_at: NullableTimestamptz;
   created_at: Timestamptz;
+  supplier_order_ref: string | null;
+  sent_at: NullableTimestamptz;
+  supplier_status: SupplierOrderStatus | null;
+  supplier_status_note: string | null;
+  supplier_checked_at: NullableTimestamptz;
 }
 
 export interface PurchaseOrderItemsTable {
@@ -242,6 +332,7 @@ export interface PurchaseOrderItemsTable {
   quantity: number;
   received_quantity: Generated<number>;
   unit_cost: Generated<number>;
+  supplier_part_number: string | null;
 }
 
 export interface InvoicesTable {
@@ -509,6 +600,10 @@ export interface Database {
   stock_movements: StockMovementsTable;
   purchase_orders: PurchaseOrdersTable;
   purchase_order_items: PurchaseOrderItemsTable;
+  supplier_invoices: SupplierInvoicesTable;
+  supplier_invoice_lines: SupplierInvoiceLinesTable;
+  supplier_part_numbers: SupplierPartNumbersTable;
+  supplier_connections: SupplierConnectionsTable;
   invoices: InvoicesTable;
   invoice_items: InvoiceItemsTable;
   payments: PaymentsTable;

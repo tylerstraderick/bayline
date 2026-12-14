@@ -2,20 +2,28 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import type { PurchaseOrderListRow, PurchaseOrderResponse, StockOption } from '../../../shared/api';
-import { PURCHASE_ORDER_STATUS_LABELS, purchaseOrderRef, suggestedOrderQuantity, type PurchaseOrderStatus } from '../../../shared/domain';
+import {
+  PURCHASE_ORDER_STATUS_LABELS,
+  purchaseOrderRef,
+  suggestedOrderQuantity,
+  SUPPLIER_INVOICE_STATUS_LABELS,
+  SUPPLIER_ORDER_STATUS_LABELS,
+  type PurchaseOrderStatus,
+} from '../../../shared/domain';
 import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { EmptyState, Field, fieldError, FormError, LoadError, Loading } from '../components/common';
 import { useNavigateWithFlash } from '../components/Flash';
 import { addDays, addedDate, money } from '../format';
 import { StockSubnav, useCanManageStock } from './stock';
+import { useActiveConnection } from './supplier-connections';
 
 const qty = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
 const shortDate = (isoDate: string | null) => (isoDate ? addedDate(`${isoDate.slice(0, 10)}T12:00:00`) : '-');
 const OPEN: PurchaseOrderStatus[] = ['draft', 'ordered', 'part_received'];
 
 function invalidatePurchasing(queryClient: ReturnType<typeof useQueryClient>) {
-  for (const key of ['purchase-orders', 'stock', 'suppliers']) void queryClient.invalidateQueries({ queryKey: [key] });
+  for (const key of ['purchase-orders', 'stock', 'suppliers', 'supplier-invoices', 'supplier-connections']) void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
 /** /stock/purchase-orders (PHP purchase-orders.php). ?supplier= narrows to one supplier. */
@@ -132,20 +140,31 @@ export function PurchaseOrderPage() {
   const navigateWithFlash = useNavigateWithFlash();
   const detail = useQuery({ queryKey: ['purchase-orders', id], queryFn: () => api.get<PurchaseOrderResponse>(`/purchase-orders/${id}`) });
   const action = useMutation({
-    mutationFn: (kind: 'place' | 'cancel' | 'delete') =>
-      kind === 'delete' ? api.delete(`/purchase-orders/${id}`) : api.post(`/purchase-orders/${id}/${kind}`),
+    mutationFn: (kind: 'place' | 'send' | 'cancel' | 'delete') =>
+      kind === 'delete'
+        ? api.delete(`/purchase-orders/${id}`)
+        : kind === 'send'
+          ? api.post(`/purchase-orders/${id}/place`, { send: true })
+          : api.post(`/purchase-orders/${id}/${kind}`),
     onSuccess: (_result, kind) => {
       invalidatePurchasing(queryClient);
       if (kind === 'delete') navigateWithFlash('/stock/purchase-orders', 'success', 'Draft order deleted.');
     },
+  });
+  const checkSupplier = useMutation({
+    mutationFn: () => api.post<{ invoices: number[] }>(`/purchase-orders/${id}/check-supplier`),
+    onSuccess: () => invalidatePurchasing(queryClient),
   });
 
   const title = purchaseOrderRef(id);
   if (detail.isPending) return <AppLayout title={title} activeNav="/stock"><Loading /></AppLayout>;
   if (detail.isError) return <AppLayout title={title} activeNav="/stock"><LoadError error={detail.error} /></AppLayout>;
 
-  const { order, lines, total } = detail.data;
+  const { order, lines, total, connection, invoices } = detail.data;
   const receivable = order.status === 'ordered' || order.status === 'part_received';
+  const canSend = connection?.status === 'active';
+  const toCheck = invoices.filter((invoice) => invoice.status === 'draft');
+  const showPartNumbers = lines.some((line) => line.supplier_part_number);
   return (
     <AppLayout title={title} activeNav="/stock">
       <StockSubnav />
@@ -166,9 +185,31 @@ export function PurchaseOrderPage() {
           <div className="stock-actions">
             {order.status === 'draft' && (
               <>
-                <button type="button" className="primary" disabled={action.isPending} onClick={() => action.mutate('place')}>
-                  Place order
-                </button>
+                {canSend ? (
+                  <>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={action.isPending}
+                      onClick={() => window.confirm(`Send this order to ${order.supplier} now?`) && action.mutate('send')}
+                    >
+                      {action.isPending && action.variables === 'send' ? 'Sending…' : `Send to ${order.supplier}`}
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-link"
+                      title="Already ordered another way, such as by phone"
+                      disabled={action.isPending}
+                      onClick={() => action.mutate('place')}
+                    >
+                      Mark as ordered
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="primary" disabled={action.isPending} onClick={() => action.mutate('place')}>
+                    Place order
+                  </button>
+                )}
                 <button type="button" className="secondary-link" onClick={() => navigate(`/stock/purchase-orders/${id}/edit`)}>
                   Edit draft
                 </button>
@@ -187,14 +228,77 @@ export function PurchaseOrderPage() {
                 type="button"
                 className="link-button"
                 disabled={action.isPending}
-                onClick={() => window.confirm('Cancel this order? Nothing has been received against it.') && action.mutate('cancel')}
+                onClick={() =>
+                  window.confirm(
+                    order.sent_at
+                      ? `Cancel this order in Bayline? It was sent to ${order.supplier}: contact them to cancel it there too.`
+                      : 'Cancel this order? Nothing has been received against it.',
+                  ) && action.mutate('cancel')
+                }
               >
                 Cancel order
               </button>
             )}
           </div>
         )}
-        <FormError error={action.error} />
+        <FormError error={action.error ?? checkSupplier.error} />
+        {order.status === 'draft' && connection?.status === 'failed' && (
+          <p className="notice-warning">
+            <span>
+              The {order.supplier} trade account needs reconnecting, so this order can’t be sent from Bayline until it is.{' '}
+              <Link to={`/stock/suppliers/${order.supplier_id}/edit`}>Open the supplier</Link>
+            </span>
+          </p>
+        )}
+        {order.sent_at && (
+          <div className="po-supplier">
+            <p>
+              Sent to {order.supplier} {addedDate(order.sent_at)}
+              {order.supplier_order_ref && (
+                <>
+                  {' · '}Their order <b>{order.supplier_order_ref}</b>
+                </>
+              )}
+              {order.supplier_status && (
+                <>
+                  {' · '}
+                  <span className={`status sc-order-${order.supplier_status}`}>{SUPPLIER_ORDER_STATUS_LABELS[order.supplier_status]}</span>
+                </>
+              )}
+              {order.supplier_status_note && <small>{order.supplier_status_note}</small>}
+              {order.supplier_checked_at && <small>Last checked {addedDate(order.supplier_checked_at)}</small>}
+            </p>
+            {canManage && canSend && (order.status === 'ordered' || order.status === 'part_received') && (
+              <button type="button" className="secondary-link" disabled={checkSupplier.isPending} onClick={() => checkSupplier.mutate()}>
+                {checkSupplier.isPending ? 'Checking…' : 'Check with supplier'}
+              </button>
+            )}
+          </div>
+        )}
+        {checkSupplier.data && !checkSupplier.data.invoices.length && <p className="hint">No new invoices from the supplier yet.</p>}
+        {toCheck.length > 0 && (
+          <p className="notice-warning po-invoices-ready">
+            <span>
+              {toCheck.length === 1 ? 'An invoice for this order is ready to check' : `${toCheck.length} invoices for this order are ready to check`}. Receiving it adds
+              the parts to stock.
+            </span>
+            <Link className="primary button-link" to={`/stock/invoices/${toCheck[0]!.id}`}>
+              Check invoice
+            </Link>
+          </p>
+        )}
+        {invoices.length > 0 && (
+          <p className="po-invoices">
+            Supplier invoices:{' '}
+            {invoices.map((invoice, index) => (
+              <span key={invoice.id}>
+                {index > 0 && ', '}
+                <Link to={`/stock/invoices/${invoice.id}`}>{invoice.invoice_number ?? 'Invoice'}</Link> ({SUPPLIER_INVOICE_STATUS_LABELS[invoice.status].toLowerCase()}
+                {invoice.source === 'supplier' ? ', sent by the supplier' : ''})
+              </span>
+            ))}
+          </p>
+        )}
       </section>
       <section className="panel records">
         {order.notes && <p className="po-notes">{order.notes}</p>}
@@ -206,6 +310,7 @@ export function PurchaseOrderPage() {
               <tr>
                 <th>Part</th>
                 <th>SKU</th>
+                {showPartNumbers && <th>Supplier part no.</th>}
                 <th className="num">Ordered</th>
                 <th className="num">Received</th>
                 <th className="num">Unit cost</th>
@@ -217,6 +322,7 @@ export function PurchaseOrderPage() {
                 <tr key={line.id}>
                   <td>{line.stock_item_id ? <Link to={`/stock/${line.stock_item_id}`}>{line.description}</Link> : line.description}</td>
                   <td>{line.sku ?? '-'}</td>
+                  {showPartNumbers && <td>{line.supplier_part_number ?? '-'}</td>}
                   <td className="num">{qty(line.quantity)}</td>
                   <td className="num">{qty(line.received_quantity)}</td>
                   <td className="num">£{money(line.unit_cost)}</td>
@@ -315,6 +421,8 @@ interface DraftLine {
   stock_item_id: string;
   quantity: string;
   unit_cost: string;
+  /** From the supplier's catalogue; cleared when the line's part changes. */
+  supplier_part_number: string | null;
 }
 let nextKey = 1;
 
@@ -345,6 +453,7 @@ export function PurchaseOrderFormPage() {
           stock_item_id: String(line.stock_item_id ?? ''),
           quantity: qty(line.quantity),
           unit_cost: String(line.unit_cost),
+          supplier_part_number: line.supplier_part_number,
         })),
       }
     : {
@@ -352,8 +461,16 @@ export function PurchaseOrderFormPage() {
         expected_at: '',
         notes: '',
         lines: fromItem
-          ? [{ key: nextKey++, stock_item_id: String(fromItem.id), quantity: String(suggestedOrderQuantity(fromItem.quantity, fromItem.reorder_level)), unit_cost: String(fromItem.cost_price) }]
-          : [{ key: nextKey++, stock_item_id: '', quantity: '1', unit_cost: '' }],
+          ? [
+              {
+                key: nextKey++,
+                stock_item_id: String(fromItem.id),
+                quantity: String(suggestedOrderQuantity(fromItem.quantity, fromItem.reorder_level)),
+                unit_cost: String(fromItem.cost_price),
+                supplier_part_number: null,
+              },
+            ]
+          : [{ key: nextKey++, stock_item_id: '', quantity: '1', unit_cost: '', supplier_part_number: null }],
       };
 
   if (id && existing.data && existing.data.order.status !== 'draft') {
@@ -394,22 +511,30 @@ function PurchaseOrderEditor({
   const [lines, setLines] = useState<DraftLine[]>(initial.lines);
   const [onlySupplierParts, setOnlySupplierParts] = useState(true);
 
+  const connection = useActiveConnection(Number(supplierId) || null);
   const save = useMutation({
-    mutationFn: (place: boolean) => {
+    mutationFn: ({ place, send }: { place: boolean; send: boolean }) => {
       const body = {
         supplier_id: supplierId,
         expected_at: expectedAt,
         notes,
         place,
-        lines: lines.map((line) => ({ stock_item_id: line.stock_item_id, quantity: line.quantity, unit_cost: line.unit_cost })),
+        send,
+        lines: lines.map((line) => ({
+          stock_item_id: line.stock_item_id,
+          quantity: line.quantity,
+          unit_cost: line.unit_cost,
+          supplier_part_number: line.supplier_part_number,
+        })),
       };
       return id ? api.put<{ id: number }>(`/purchase-orders/${id}`, body) : api.post<{ id: number }>('/purchase-orders', body);
     },
-    onSuccess: ({ id: savedId }, place) => {
+    onSuccess: ({ id: savedId }, { place, send }) => {
       invalidatePurchasing(queryClient);
-      navigateWithFlash(`/stock/purchase-orders/${savedId}`, 'success', place ? 'Order placed.' : 'Draft saved.');
+      navigateWithFlash(`/stock/purchase-orders/${savedId}`, 'success', send ? 'Order sent to the supplier.' : place ? 'Order placed.' : 'Draft saved.');
     },
   });
+  const supplierName = suppliers.find((supplier) => String(supplier.id) === supplierId)?.name ?? 'supplier';
 
   // Offer the chosen supplier's parts first; everything else stays available.
   const itemChoices = onlySupplierParts && supplierId ? items.filter((item) => String(item.supplier_id) === supplierId) : items;
@@ -423,7 +548,8 @@ function PurchaseOrderEditor({
         className="panel editor-form"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate(true);
+          if (connection && !window.confirm(`Send this order to ${supplierName} now?`)) return;
+          save.mutate({ place: true, send: connection !== null });
         }}
       >
         <header>
@@ -483,6 +609,7 @@ function PurchaseOrderEditor({
                         const item = items.find((option) => String(option.id) === event.target.value);
                         update(line.key, {
                           stock_item_id: event.target.value,
+                          supplier_part_number: null,
                           unit_cost: item ? String(item.cost_price) : line.unit_cost,
                           quantity: item && line.quantity === '1' ? String(suggestedOrderQuantity(item.quantity, item.reorder_level)) : line.quantity,
                         });
@@ -523,7 +650,11 @@ function PurchaseOrderEditor({
             {fieldError(save.error, 'lines') && <span className="field-error">{fieldError(save.error, 'lines')}</span>}
           </div>
           <footer>
-            <button type="button" className="line-add" onClick={() => setLines((current) => [...current, { key: nextKey++, stock_item_id: '', quantity: '1', unit_cost: '' }])}>
+            <button
+              type="button"
+              className="line-add"
+              onClick={() => setLines((current) => [...current, { key: nextKey++, stock_item_id: '', quantity: '1', unit_cost: '', supplier_part_number: null }])}
+            >
               + Add part
             </button>
             <dl className="line-totals">
@@ -536,11 +667,22 @@ function PurchaseOrderEditor({
           <textarea rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={500} placeholder="Supplier's order reference, delivery instructions…" />
         </Field>
         <div className="form-actions">
-          <button type="button" className="secondary-link" disabled={save.isPending} onClick={() => save.mutate(false)}>
+          <button type="button" className="secondary-link" disabled={save.isPending} onClick={() => save.mutate({ place: false, send: false })}>
             Save as draft
           </button>
+          {connection && (
+            <button
+              type="button"
+              className="secondary-link"
+              title="Already ordered another way, such as by phone"
+              disabled={save.isPending}
+              onClick={() => save.mutate({ place: true, send: false })}
+            >
+              Mark as ordered
+            </button>
+          )}
           <button className="primary" disabled={save.isPending}>
-            Place order
+            {connection ? `Send to ${supplierName}` : 'Place order'}
           </button>
         </div>
       </form>

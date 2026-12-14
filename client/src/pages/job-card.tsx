@@ -10,6 +10,7 @@ import { NextStep, ProgressRail, type JobState } from '../components/JobProgress
 import { bookingRef } from '../format';
 import { invalidateJobState } from '../queries';
 import { useSession } from '../session';
+import { jobCategoryLabel } from '../components/JobCategory';
 
 /** /job-cards/:bookingId (PHP job-card.php?booking_id=). */
 export function JobCardPage() {
@@ -41,6 +42,7 @@ export function JobCardPage() {
         <Link to={`/diary?date=${booking.starts_at.slice(0, 10)}`}>Back to diary</Link>
         <div>
           <h2>{booking.job_type}</h2>
+          <span className="job-category">{jobCategoryLabel(booking.job_category)}</span>
           <span className="status">{jobCard ? humanise(jobCard.status) : 'No job card yet'}</span>
         </div>
         <p>

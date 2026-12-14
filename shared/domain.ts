@@ -60,6 +60,59 @@ export const WORKFLOW_STAGE_SHORT_LABELS: Record<WorkflowStage, string> = {
 
 export const QUICK_BOOKING_JOB_TYPES = ['Full service', 'MOT test', 'Diagnostics', 'Repair'] as const;
 
+// Job categories: a fixed list for now (not editable per garage). Every booking and estimate has one alongside its
+// free-text job type, so work and money can be grouped and filtered by the kind of job.
+export const JOB_CATEGORY_LABELS = {
+  servicing: 'Servicing',
+  mot: 'MOT',
+  diagnostics: 'Diagnostics',
+  brakes: 'Brakes',
+  tyres: 'Tyres & wheels',
+  suspension: 'Suspension & steering',
+  exhaust: 'Exhaust',
+  clutch_gearbox: 'Clutch & gearbox',
+  engine: 'Engine & cooling',
+  electrical: 'Electrical',
+  air_con: 'Air conditioning',
+  bodywork: 'Bodywork & glass',
+  other: 'Other repairs',
+} as const;
+export type JobCategory = keyof typeof JOB_CATEGORY_LABELS;
+export const JOB_CATEGORIES = Object.keys(JOB_CATEGORY_LABELS) as JobCategory[];
+
+/**
+ * Keyword rules that suggest a category from the job type, checked in order (case-insensitive). The patterns use
+ * only syntax that JavaScript and PostgreSQL regexes read the same way, because migration 013 copies them to
+ * categorise existing jobs; server/test/job-categories.test.ts checks the two stay the same.
+ */
+export const JOB_CATEGORY_RULES: readonly (readonly [JobCategory, string])[] = [
+  ['mot', '(^|[^a-z])mot([^a-z]|$)'],
+  ['air_con', 'air ?con|a/c|climate control|re-?gas'],
+  ['diagnostics', 'diagnos|fault|warning light|engine light|investigat|check light'],
+  ['servicing', 'servic|oil (and filter|change)'],
+  ['brakes', 'brake|(^|[^a-z])(pads?|discs?)([^a-z]|$)|caliper'],
+  ['tyres', 'tyre|tire|wheel|tracking|alignment|puncture|balanc'],
+  ['clutch_gearbox', 'clutch|gearbox|gear box|transmission|flywheel'],
+  ['exhaust', 'exhaust|catalytic|(^|[^a-z])(cat|dpf)([^a-z]|$)|silencer|back box'],
+  ['suspension', 'suspension|shock|spring|steering|track rod|wishbone|bush|ball joint|drop link'],
+  ['engine', 'engine|timing|cam ?belt|head gasket|coolant|radiator|water pump|thermostat|turbo'],
+  ['electrical', 'batter|alternator|starter|electric|bulb|light|wiring|fuse'],
+  ['bodywork', 'body|dent|scratch|paint|bumper|windscreen|glass|mirror'],
+];
+const jobCategoryPatterns = JOB_CATEGORY_RULES.map(([category, pattern]) => [category, new RegExp(pattern, 'i')] as const);
+
+/** The category to store for a new job: the one chosen, else the one the job type suggests, else Other repairs. */
+export function jobCategoryFor(chosen: JobCategory | null | undefined, jobType: string): JobCategory {
+  return chosen ?? guessJobCategory(jobType) ?? 'other';
+}
+
+/** The category a job type suggests, or null when nothing matches. Only ever a suggestion the user can change. */
+export function guessJobCategory(jobType: string | null | undefined): JobCategory | null {
+  const text = (jobType ?? '').trim();
+  if (!text) return null;
+  return jobCategoryPatterns.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
 /** "snake_case_value" -> "Snake case value" */
 export function humanise(value: string | null | undefined): string {
   if (!value) return '';
@@ -192,6 +245,64 @@ export const STOCK_MOVEMENT_LABELS: Record<'receipt' | 'allocation' | 'return' |
 export function purchaseOrderRef(id: number): string {
   return `PO-${String(id).padStart(5, '0')}`;
 }
+
+export const SUPPLIER_INVOICE_STATUS_LABELS = { draft: 'Draft', received: 'Received' } as const;
+export type SupplierInvoiceStatus = keyof typeof SUPPLIER_INVOICE_STATUS_LABELS;
+export const SUPPLIER_INVOICE_LINE_TYPES = ['part', 'charge'] as const;
+/** What receiving does with a line: add to an existing stock item, create a new one, or record the cost only. */
+export const STOCK_ACTIONS = ['existing', 'new', 'none'] as const;
+export type StockAction = (typeof STOCK_ACTIONS)[number];
+
+/**
+ * Supplier part numbers are printed with assorted spacing and punctuation ("BP 1001", "bp-1001"): compare them
+ * uppercased with only letters and digits.
+ */
+export function normalisePartNumber(value: string | null | undefined): string {
+  return (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+/** Supplier invoice totals from its lines (unit costs are net), via lineTotals so preview and server agree. */
+export function supplierInvoiceTotals(lines: readonly { quantity: number; unit_cost: number; vat_rate: number }[]) {
+  return lineTotals(lines.map((line) => ({ quantity: line.quantity, unit_price: line.unit_cost, vat_rate: line.vat_rate })));
+}
+
+/** Pennies of rounding allowed between the lines and the totals printed on a supplier invoice. */
+export const INVOICE_TOTAL_TOLERANCE = 0.05;
+export const SUPPLIER_INVOICE_SOURCES = ['scan', 'manual', 'supplier'] as const;
+export type SupplierInvoiceSource = (typeof SUPPLIER_INVOICE_SOURCES)[number];
+
+// Supplier trade account connections (server/lib/supplier-connections.ts). Which providers can be used is decided by
+// the server (an adapter exists and is turned on): GET /api/supplier-connections lists them.
+export const SUPPLIER_PROVIDERS = ['test', 'napa', 'euro_car_parts'] as const;
+export type SupplierProvider = (typeof SUPPLIER_PROVIDERS)[number];
+export interface SupplierCredentialField {
+  key: string;
+  label: string;
+  secret?: boolean;
+  hint?: string;
+}
+const tradeAccountFields: SupplierCredentialField[] = [
+  { key: 'account_number', label: 'Trade account number' },
+  { key: 'api_key', label: 'API key or password', secret: true },
+];
+export const SUPPLIER_PROVIDER_INFO: Record<SupplierProvider, { label: string; fields: SupplierCredentialField[] }> = {
+  test: {
+    label: 'Test supplier (made-up catalogue)',
+    fields: [
+      { key: 'account_number', label: 'Trade account number', hint: 'Any value.' },
+      { key: 'api_key', label: 'API key', secret: true, hint: 'Any value; "invalid" is refused.' },
+    ],
+  },
+  napa: { label: 'NAPA', fields: tradeAccountFields },
+  euro_car_parts: { label: 'Euro Car Parts', fields: tradeAccountFields },
+};
+export const SUPPLIER_ORDER_STATUS_LABELS = {
+  placed: 'Placed with supplier',
+  dispatched: 'Dispatched',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled by supplier',
+} as const;
+export type SupplierOrderStatus = keyof typeof SUPPLIER_ORDER_STATUS_LABELS;
 
 /** Quantity that brings an item back up to twice its reorder level (at least 1). Used to pre-fill "Order more". */
 export function suggestedOrderQuantity(quantity: number, reorderLevel: number): number {

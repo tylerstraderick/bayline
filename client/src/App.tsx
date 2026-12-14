@@ -10,9 +10,11 @@ import { RotaPage } from './pages/team-rota';
 import { DashboardPage } from './pages/dashboard';
 import { DocumentPrintPage } from './pages/document-print';
 import { PurchaseOrderFormPage, PurchaseOrderPage, PurchaseOrdersPage } from './pages/purchase-orders';
+import { NewSupplierInvoicePage, SupplierInvoicePage, SupplierInvoicesPage } from './pages/supplier-invoices';
 import { StockFormPage, StockItemPage, StockPage } from './pages/stock';
+import { OrderPartsPage } from './pages/supplier-connections';
 import { SupplierFormPage, SuppliersPage } from './pages/suppliers';
-import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimateRedirect } from './pages/estimates';
+import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimatePage } from './pages/estimates';
 import { InvoicePage, InvoicesPage } from './pages/invoices';
 import { JobCardPage } from './pages/job-card';
 import { LoginPage } from './pages/login';
@@ -38,12 +40,12 @@ export function App() {
       </div>
     );
   }
-  const { user, company } = session.data;
+  const { user, company, features } = session.data;
 
   return (
     <Routes>
       <Route path="/login" element={user ? <RedirectAfterLogin /> : <LoginPage />} />
-      <Route element={user && company ? <SignedInRoutes user={user} company={company} /> : <RedirectToLogin />}>
+      <Route element={user && company ? <SignedInRoutes user={user} company={company} features={features} /> : <RedirectToLogin />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route path="diary" element={<DiaryPage />} />
@@ -69,7 +71,7 @@ export function App() {
         <Route path="vehicles/:id" element={<VehiclePage />} />
         <Route path="vehicles/:id/edit" element={<VehicleFormPage />} />
         <Route path="estimates" element={<EstimatesPage />} />
-        <Route path="estimates/new" element={<NewEstimateRedirect />} />
+        <Route path="estimates/new" element={<NewEstimatePage />} />
         <Route path="estimates/:id" element={<EstimatePage />} />
         <Route path="estimates/:id/edit" element={<EstimateFormPage />} />
         <Route path="job-cards/:bookingId" element={<JobCardPage />} />
@@ -83,6 +85,10 @@ export function App() {
         <Route path="stock/purchase-orders/new" element={<PurchaseOrderFormPage />} />
         <Route path="stock/purchase-orders/:id" element={<PurchaseOrderPage />} />
         <Route path="stock/purchase-orders/:id/edit" element={<PurchaseOrderFormPage />} />
+        <Route path="stock/order-parts" element={<OrderPartsPage />} />
+        <Route path="stock/invoices" element={<SupplierInvoicesPage />} />
+        <Route path="stock/invoices/new" element={<NewSupplierInvoicePage />} />
+        <Route path="stock/invoices/:id" element={<SupplierInvoicePage />} />
         <Route path="stock/:id" element={<StockItemPage />} />
         <Route path="stock/:id/edit" element={<StockFormPage />} />
         <Route path="workshop-board" element={<WorkshopBoardPage />} />

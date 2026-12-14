@@ -57,6 +57,47 @@ Set `MAIL_TRANSPORT=smtp`, `MAIL_FROM` (e.g. `"Your Garage <accounts@yourgarage.
 
 Set `SMS_TRANSPORT=twilio`, `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (Twilio console → Account info) and `TWILIO_FROM`: a Twilio phone number, an alphanumeric sender ID such as `BaylineGar` (max 11 characters; customers can't reply), or a Messaging Service SID (`MG…`). For delivery receipts also set `APP_PUBLIC_URL` to the app's public address including `BASE_PATH` (e.g. `https://www.example.co.uk/bayline`); messages then go from Sent to Delivered or Not delivered on their own. In development `SMS_TRANSPORT=file` saves each message as JSON in `storage/sms-outbox/` instead of sending it.
 
+### Vehicle lookup (DVLA)
+
+"Look up" beside a registration (new vehicles, the vehicle form, the diary and estimate forms) fetches the make,
+colour, year, fuel type, engine size and MOT and tax dates from the DVLA Vehicle Enquiry Service. The vehicle page
+shows the MOT and tax dates with "Refresh from DVLA" and "Add MOT reminder". DVLA doesn't give the model or mileage.
+
+Set `DVLA_TRANSPORT=api` and `DVLA_API_KEY` (apply at register-for-ves.driver-vehicle-licensing.api.gov.uk; DVLA
+issues one key per company, used for every garage on this installation). For DVLA's test environment set
+`DVLA_API_URL=https://uat.driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles`. DVLA allows 2 requests a
+second per key, so calls are spaced out, answers are cached for 12 hours and each garage can make 20 lookups a
+minute. DVLA deletes keys unused for 90 days. In development `DVLA_TRANSPORT=fake` gives made-up answers
+(registrations starting `ZZ` are "not found"); `none` hides the buttons.
+
+### Supplier invoices (reading scans)
+
+Parts & stock → Supplier invoices takes the invoice that comes with a delivery as a PDF or photo. Owners, managers and
+advisors check what was read beside the scan, then receive it into stock. Receiving adds the parts at the invoice
+cost, creates stock items for new parts, and counts the parts against a linked purchase order. Invoices can also be
+typed in by hand.
+
+Set `INVOICE_READER=claude` and `ANTHROPIC_API_KEY` (from console.anthropic.com; one key for the installation, billed per
+read) to have scans read by Claude (`INVOICE_READER_MODEL`, default `claude-opus-5-5`). Each upload is sent to the
+Claude API (Anthropic) to be read, so supplier invoices leave the server. Say so in the garages' terms. Each garage can
+have `INVOICE_READS_PER_DAY` scans read (default 50). In development `INVOICE_READER=fake` returns the same made-up
+invoice for every upload; `none` keeps uploads and leaves the lines to be typed in. Scans are stored under
+`STORAGE_DIR/supplier-invoices`.
+
+### Supplier trade accounts (ordering parts)
+
+Each garage can link its own trade account with a supplier (the owner does this on the supplier's page). Once it's
+linked, Parts & stock → Order parts searches that supplier's catalogue at the garage's trade prices. Parts are added to
+a draft purchase order, and placing the order sends it to the supplier. "Check with supplier" on the order fetches its
+status, and any invoice the supplier has issued electronically becomes a draft supplier invoice, checked and received
+into stock like a scanned one.
+
+Set `SUPPLIER_CREDENTIALS_KEY` (base64 of 32 random bytes, `openssl rand -base64 32`) to encrypt the account details
+garages enter. Keep it safe: changing it means every garage has to link its accounts again. Each supplier needs its
+own adapter in `server/lib/suppliers/`. NAPA and Euro Car Parts are listed as coming soon until their APIs are
+available. In development, `SUPPLIER_TEST_PROVIDER=on` offers "Test supplier", a made-up catalogue. Any account
+number works with it, and the API key `invalid` is refused.
+
 ### HR
 
 National Insurance numbers are encrypted with `HR_ENCRYPTION_KEY`: base64 of exactly 32 random bytes, e.g.

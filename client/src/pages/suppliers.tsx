@@ -8,6 +8,7 @@ import { EmptyState, Field, fieldError, FormError, formValues, LoadError, Loadin
 import { useNavigateWithFlash } from '../components/Flash';
 import { useSession } from '../session';
 import { StockSubnav } from './stock';
+import { TradeAccountPanel, useSupplierConnections } from './supplier-connections';
 
 function useCanManageSuppliers() {
   const { company } = useSession();
@@ -18,6 +19,8 @@ function useCanManageSuppliers() {
 export function SuppliersPage() {
   const canManage = useCanManageSuppliers();
   const list = useQuery({ queryKey: ['suppliers'], queryFn: () => api.get<{ rows: SupplierRow[] }>('/suppliers') });
+  const connections = useSupplierConnections();
+  const connectionOf = (supplierId: number) => connections.data?.connections.find((row) => row.supplier_id === supplierId);
   return (
     <AppLayout title="Suppliers" activeNav="/stock">
       <StockSubnav />
@@ -55,14 +58,21 @@ export function SuppliersPage() {
                 </tr>
               </thead>
               <tbody>
-                {list.data.rows.map((row) => (
+                {list.data.rows.map((row) => {
+                  const connection = connectionOf(row.id);
+                  return (
                   <tr key={row.id}>
                     <td>
                       <b>{row.name}</b>
                     </td>
                     <td>{row.email ? <a href={`mailto:${row.email}`}>{row.email}</a> : '-'}</td>
                     <td>{row.phone ? <a href={`tel:${row.phone.replace(/\s+/g, '')}`}>{row.phone}</a> : '-'}</td>
-                    <td>{row.account_reference ?? '-'}</td>
+                    <td>
+                      {row.account_reference ?? (connection ? '' : '-')}
+                      {connection && (
+                        <span className={`status ${connection.status === 'active' ? 'sc-active' : 'sc-failed'}`}>{connection.status === 'active' ? 'Linked' : 'Reconnect'}</span>
+                      )}
+                    </td>
                     <td className="num">{row.items}</td>
                     <td className="num">
                       {row.open_orders ? <Link to={`/stock/purchase-orders?supplier=${row.id}`}>{row.open_orders}</Link> : 0}
@@ -70,11 +80,16 @@ export function SuppliersPage() {
                     <td>
                       <div className="table-actions">
                         {canManage && <Link to={`/stock/suppliers/${row.id}/edit`}>Edit</Link>}
-                        <Link to={`/stock/purchase-orders/new?supplier=${row.id}`}>New order</Link>
+                        {connection?.status === 'active' ? (
+                          <Link to={`/stock/order-parts?supplier=${row.id}`}>Order parts</Link>
+                        ) : (
+                          <Link to={`/stock/purchase-orders/new?supplier=${row.id}`}>New order</Link>
+                        )}
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -143,6 +158,7 @@ export function SupplierFormPage() {
             </button>
           </div>
         </form>
+        {id && <TradeAccountPanel supplierId={id} />}
       </section>
     </AppLayout>
   );

@@ -24,6 +24,13 @@ export default defineConfig({
       APP_PUBLIC_URL: 'https://garage.example.test/bayline',
       // base64 of 32 bytes ("0123456789abcdef" twice); tests that need it unset override it.
       HR_ENCRYPTION_KEY: 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=',
+      // Made-up DVLA answers; tests that exercise the real API switch to "api" and mock fetch.
+      DVLA_TRANSPORT: 'fake',
+      // A made-up invoice for every scan; tests of the Claude reader switch to "claude" and mock fetch.
+      INVOICE_READER: 'fake',
+      // The made-up test supplier, and a key for its encrypted account details ("abcdef0123456789" twice).
+      SUPPLIER_TEST_PROVIDER: 'on',
+      SUPPLIER_CREDENTIALS_KEY: 'YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk=',
     },
   },
 });

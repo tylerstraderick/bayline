@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import type { ActiveCompany, SessionResponse } from '../../shared/api';
+import type { ActiveCompany, AppFeatures, SessionResponse } from '../../shared/api';
 import { api, setCsrfToken, UNAUTHORISED_EVENT } from './api';
 
 export const SESSION_KEY = ['session'] as const;
@@ -14,6 +14,7 @@ export async function fetchSession(): Promise<SessionResponse> {
 interface SignedIn {
   user: { id: number; name: string };
   company: ActiveCompany;
+  features: AppFeatures;
 }
 
 const SessionContext = createContext<SignedIn | null>(null);

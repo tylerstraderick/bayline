@@ -294,7 +294,7 @@ function SendReminderModal({
 
 type ForMode = 'vehicle' | 'customer';
 
-/** /reminders/new (?vehicle=, ?customer=) and /reminders/:id/edit */
+/** /reminders/new (?vehicle=, ?customer=, ?type=, ?due=YYYY-MM-DD) and /reminders/:id/edit */
 export function ReminderFormPage() {
   const params = useParams();
   const id = params.id ? Number(params.id) : null;
@@ -347,7 +347,7 @@ export function ReminderFormPage() {
           vehicle: initialVehicle,
           customer: initialCustomer,
           type: (r?.reminder_type ?? (search.get('type') as ReminderType | null) ?? 'mot') as ReminderType,
-          dueDate: r?.due_date ?? '',
+          dueDate: r?.due_date ?? (/^\d{4}-\d{2}-\d{2}$/.test(search.get('due') ?? '') ? search.get('due')! : ''),
           message: r?.message ?? '',
         }}
       />

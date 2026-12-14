@@ -15,10 +15,16 @@ import type {
   JobCardStatus,
   PaymentMethod,
   PartsStatus,
+  JobCategory,
   PurchaseOrderStatus,
+  SupplierInvoiceSource,
+  SupplierOrderStatus,
+  SupplierProvider,
   ReminderStatus,
   ReminderType,
   SmsStatus,
+  StockAction,
+  SupplierInvoiceStatus,
   TechnicianColour,
   TrainingState,
   WorkflowStage,
@@ -44,6 +50,17 @@ export interface SessionResponse {
   csrfToken: string;
   user: { id: number; name: string } | null;
   company: ActiveCompany | null;
+  /** Optional integrations switched on for this installation (server config). */
+  features: AppFeatures;
+}
+
+export interface AppFeatures {
+  /** DVLA vehicle lookup by registration (DVLA_TRANSPORT). */
+  dvla: boolean;
+  /** Reading supplier invoices from a scan or PDF (INVOICE_READER). */
+  invoiceReader: boolean;
+  /** Linking supplier trade accounts to search and order parts (a provider is available and SUPPLIER_CREDENTIALS_KEY is set). */
+  supplierConnections: boolean;
 }
 
 export interface HeaderSummary {
@@ -59,7 +76,8 @@ export interface TechnicianOption {
 
 export interface DashboardJob {
   id: number;
-  starts_at: string;
+  /** Null for an estimate not yet booked into the diary (pending authorisations). */
+  starts_at: string | null;
   job_type: string;
   full_name: string;
   registration: string;
@@ -99,6 +117,7 @@ export interface DiaryTechnician {
 export interface DiaryBooking {
   id: number;
   job_type: string;
+  job_category: JobCategory;
   starts_at: string;
   ends_at: string;
   status: BookingStatus;
@@ -128,6 +147,7 @@ export interface BookingEditResponse {
     id: number;
     technician_id: number;
     job_type: string;
+    job_category: JobCategory;
     starts_at: string;
     ends_at: string;
     status: BookingStatus;
@@ -179,6 +199,7 @@ export interface VehicleListRow {
   customer: string;
   mileage: number;
   created_at: string;
+  mot_expiry_date: string | null;
 }
 
 export interface Vehicle {
@@ -188,12 +209,50 @@ export interface Vehicle {
   make_model: string;
   mileage: number | null;
   created_at: string;
+  /** From DVLA (all null until the vehicle has been looked up); dates are YYYY-MM-DD. */
+  colour: string | null;
+  year_of_manufacture: number | null;
+  fuel_type: string | null;
+  engine_capacity: number | null;
+  mot_status: string | null;
+  mot_expiry_date: string | null;
+  tax_status: string | null;
+  tax_due_date: string | null;
+  /** ISO timestamp of the last DVLA check, or null. */
+  dvla_checked_at: string | null;
+}
+
+/** A DVLA Vehicle Enquiry Service record, tidied up (GET /api/vehicles/dvla). VES has no model or mileage. */
+export interface DvlaVehicle {
+  registration: string;
+  /** "Volkswagen", "BMW" */
+  make: string | null;
+  colour: string | null;
+  year_of_manufacture: number | null;
+  /** "YYYY-MM" */
+  month_of_first_registration: string | null;
+  fuel_type: string | null;
+  /** cc; 0 for electric */
+  engine_capacity: number | null;
+  /** "Valid", "Not valid", "No details held by DVLA", "No results returned" */
+  mot_status: string | null;
+  mot_expiry_date: string | null;
+  /** "Taxed", "Untaxed", "SORN", "Not Taxed for on Road Use" */
+  tax_status: string | null;
+  tax_due_date: string | null;
+}
+
+export interface DvlaLookupResponse {
+  /** Null when DVLA has no record of the registration. */
+  vehicle: DvlaVehicle | null;
 }
 
 export interface VehicleJourney {
   id: number;
-  starts_at: string;
+  /** Null for an estimate not yet booked into the diary. */
+  starts_at: string | null;
   job_type: string;
+  job_category: JobCategory;
   status: BookingStatus;
   workflow_stage: WorkflowStage;
   authorisation_status: AuthorisationStatus;
@@ -210,6 +269,8 @@ export interface VehicleJourney {
 export interface VehicleDetailResponse {
   vehicle: Vehicle & { customer_name: string };
   journeys: VehicleJourney[];
+  /** The garage's today (YYYY-MM-DD), for MOT/tax "due in" badges. */
+  today: string;
 }
 
 export interface CustomerOption {
@@ -220,19 +281,23 @@ export interface CustomerOption {
 // Search ---------------------------------------------------------------------
 
 export interface SearchResult {
-  type: 'Customer' | 'Vehicle' | 'Booking';
+  /** 'Estimate' is an estimate not yet booked into the diary (it has no booking to edit). */
+  type: 'Customer' | 'Vehicle' | 'Booking' | 'Estimate';
   id: number;
   title: string;
   subtitle: string;
 }
 
 // Estimates (an estimate is a booking plus its estimate_items) --------------------
+// An estimate not yet booked into the diary has no technician or times (starts_at null, status 'draft').
 
 export interface EstimateListRow {
   id: number;
   customer: string;
   registration: string;
   job_type: string;
+  job_category: JobCategory;
+  starts_at: string | null;
   estimate_total: number;
   status: BookingStatus;
   authorisation_status: AuthorisationStatus;
@@ -250,7 +315,10 @@ export interface EstimateDetailResponse {
   estimate: {
     id: number;
     job_type: string;
-    starts_at: string;
+    job_category: JobCategory;
+    starts_at: string | null;
+    ends_at: string | null;
+    technician: string | null;
     status: BookingStatus;
     authorisation_status: AuthorisationStatus;
     notes: string | null;
@@ -267,12 +335,20 @@ export interface EstimateDetailResponse {
   jobStatus: JobCardStatus | null;
 }
 
+/** POST /api/estimates and POST /api/estimates/:id/book. `date` (YYYY-MM-DD) is the diary day, after booking. */
+export interface EstimateSavedResponse {
+  id: number;
+  message: string;
+  date?: string;
+}
+
 // Job cards (addressed by booking id, like the PHP job-card.php?booking_id=) ------
 
 export interface JobCardResponse {
   booking: {
     id: number;
     job_type: string;
+    job_category: JobCategory;
     starts_at: string;
     status: BookingStatus;
     authorisation_status: AuthorisationStatus;
@@ -303,6 +379,7 @@ export interface BoardJob {
   id: number;
   workflow_stage: WorkflowStage;
   job_type: string;
+  job_category: JobCategory;
   starts_at: string;
   full_name: string;
   registration: string;
@@ -377,12 +454,8 @@ export interface CustomerLookupResult {
 }
 
 /** POST /api/bookings/quick: book an existing vehicle, or register a new one (for a new or existing customer). */
-export type QuickBookingRequest = {
-  job_type: string;
-  technician_id: number | string;
-  starts_at: string;
-  ends_at: string;
-} & (
+/** The vehicle for a new job (quick booking, new estimate): one on file, or a new one for an existing or new customer. */
+export type VehicleChoiceRequest =
   | { vehicle_mode: 'existing'; vehicle_id: number }
   | {
       vehicle_mode: 'new';
@@ -393,8 +466,34 @@ export type QuickBookingRequest = {
       customer_id?: number | null;
       customer_name?: string;
       customer_phone?: string;
-    }
-);
+      /** The registration was looked up with DVLA in the form: save DVLA's details with the new vehicle. */
+      dvla_lookup?: boolean;
+    };
+
+export type QuickBookingRequest = {
+  job_type: string;
+  /** Left out: the category the job type suggests, else Other repairs. */
+  job_category?: JobCategory;
+  technician_id: number | string;
+  starts_at: string;
+  ends_at: string;
+} & VehicleChoiceRequest;
+
+/** POST /api/estimates: an estimate with no booking yet. */
+export type NewEstimateRequest = {
+  job_type: string;
+  job_category?: JobCategory;
+  notes: string;
+  /** Numbers may arrive as form strings; the server coerces them. */
+  items: { item_type?: EstimateItemType; description: string; quantity: number | string; unit_price: number | string; vat_rate: number | string }[];
+} & VehicleChoiceRequest;
+
+/** POST /api/estimates/:id/book */
+export interface BookEstimateRequest {
+  technician_id: number | string;
+  starts_at: string;
+  ends_at: string;
+}
 
 // Documents (print / PDF / email of estimates and invoices) ---------------------------
 
@@ -480,6 +579,9 @@ export interface StockMovement {
   quantity: number;
   reference: string | null;
   booking_id: number | null;
+  /** Set on receipts booked from a supplier invoice. */
+  supplier_invoice_id: number | null;
+  unit_cost: number | null;
   created_at: string;
 }
 
@@ -518,6 +620,8 @@ export interface PurchaseOrderLine {
   quantity: number;
   received_quantity: number;
   unit_cost: number;
+  /** The supplier's part number, sent with the order. */
+  supplier_part_number: string | null;
 }
 
 export interface PurchaseOrderResponse {
@@ -534,9 +638,157 @@ export interface PurchaseOrderResponse {
     received_at: string | null;
     notes: string | null;
     created_at: string;
+    /** Set once the order was sent through the supplier connection. */
+    supplier_order_ref: string | null;
+    sent_at: string | null;
+    supplier_status: SupplierOrderStatus | null;
+    supplier_status_note: string | null;
+    supplier_checked_at: string | null;
   };
   lines: PurchaseOrderLine[];
   total: number;
+  /** The supplier's trade account connection, when there is one. */
+  connection: { provider: SupplierProvider; account_name: string; status: SupplierConnectionStatus } | null;
+  /** Supplier invoices linked to this order. */
+  invoices: { id: number; invoice_number: string | null; status: SupplierInvoiceStatus; source: SupplierInvoiceSource }[];
+}
+
+// Supplier trade account connections ----------------------------------------------------
+
+export type SupplierConnectionStatus = 'active' | 'failed';
+
+export interface SupplierConnectionRow {
+  supplier_id: number;
+  supplier: string;
+  provider: SupplierProvider;
+  account_name: string;
+  status: SupplierConnectionStatus;
+  last_error: string | null;
+  connected_at: string;
+  checked_at: string | null;
+}
+
+export interface SupplierConnectionsResponse {
+  /** Trade accounts can be connected on this server. */
+  enabled: boolean;
+  providers: { provider: SupplierProvider; available: boolean }[];
+  connections: SupplierConnectionRow[];
+}
+
+export interface SupplierConnectRequest {
+  provider: SupplierProvider;
+  credentials: Record<string, string>;
+}
+
+export interface CatalogPartRow {
+  part_number: string;
+  description: string;
+  brand: string | null;
+  unit_cost: number;
+  available: number | null;
+  delivery: string | null;
+  /** The garage's own stock item for this part, when it has one. */
+  stock: { id: number; name: string; sku: string; quantity: number } | null;
+}
+
+export interface AddToOrderResponse {
+  purchase_order_id: number;
+  stock_item_id: number;
+  /** The part wasn't in stock yet, so a stock item was created (sale price to set). */
+  new_item: boolean;
+}
+
+// Supplier invoices -------------------------------------------------------------------
+
+export type InvoiceReadStatus = 'none' | 'pending' | 'done' | 'failed';
+
+export interface SupplierInvoiceListRow {
+  id: number;
+  status: SupplierInvoiceStatus;
+  supplier_id: number | null;
+  supplier: string | null;
+  supplier_name_read: string | null;
+  invoice_number: string | null;
+  invoice_date: string | null;
+  read_status: InvoiceReadStatus;
+  source: SupplierInvoiceSource;
+  line_count: number;
+  /** Net total of the lines. */
+  net: number;
+  created_at: string;
+  received_at: string | null;
+}
+
+export interface SupplierInvoiceLine {
+  id: number;
+  line_type: 'part' | 'charge';
+  part_number: string | null;
+  description: string;
+  quantity: number;
+  unit_cost: number;
+  vat_rate: number;
+  stock_action: StockAction;
+  stock_item_id: number | null;
+  stock_sku: string | null;
+  stock_name: string | null;
+  /** The stock item's sale price; 0 for a part created from this invoice that still needs one. */
+  stock_sale_price: number | null;
+  purchase_order_item_id: number | null;
+  /** Still to be received on the linked purchase order line (draft invoices only). */
+  order_outstanding: number | null;
+}
+
+export interface SupplierInvoiceResponse {
+  invoice: {
+    id: number;
+    status: SupplierInvoiceStatus;
+    supplier_id: number | null;
+    supplier: string | null;
+    supplier_name_read: string | null;
+    purchase_order_id: number | null;
+    invoice_number: string | null;
+    invoice_date: string | null;
+    order_reference: string | null;
+    net_total: number | null;
+    vat_total: number | null;
+    gross_total: number | null;
+    notes: string | null;
+    file: { name: string; mime_type: string; size: number } | null;
+    source: SupplierInvoiceSource;
+    read_status: InvoiceReadStatus;
+    read_error: string | null;
+    created_at: string;
+    received_at: string | null;
+  };
+  lines: SupplierInvoiceLine[];
+  /** A received invoice from the same supplier with the same number. */
+  duplicate_of: number | null;
+}
+
+export interface SupplierInvoiceLineRequest {
+  line_type: 'part' | 'charge';
+  part_number: string;
+  description: string;
+  quantity: number | string;
+  unit_cost: number | string;
+  vat_rate: number | string;
+  stock_action: StockAction;
+  stock_item_id: number | string | null;
+}
+
+export interface SupplierInvoiceRequest {
+  supplier_id: number | string | null;
+  purchase_order_id: number | string | null;
+  invoice_number: string;
+  invoice_date: string;
+  order_reference: string;
+  net_total: number | string | null;
+  vat_total: number | string | null;
+  gross_total: number | string | null;
+  notes: string;
+  lines: SupplierInvoiceLineRequest[];
+  /** true = receive into stock now; false = save as a draft. */
+  receive: boolean;
 }
 
 // Customer SMS ------------------------------------------------------------------------

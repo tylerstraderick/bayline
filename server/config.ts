@@ -57,6 +57,28 @@ const schema = z.object({
   // Encrypts National Insurance numbers: base64 of exactly 32 random bytes. Use the PHP app's
   // config['hr_encryption_key'] so existing records still decrypt. Empty = NI numbers can't be saved or shown.
   HR_ENCRYPTION_KEY: z.string().default(''),
+  // Vehicle lookups by registration (DVLA Vehicle Enquiry Service). "api" calls DVLA with DVLA_API_KEY (one key for
+  // the whole app); "fake" answers from made-up data (development and tests); "none" hides the Look up buttons.
+  DVLA_TRANSPORT: z.enum(['api', 'fake', 'none']).default('none'),
+  DVLA_API_KEY: z.string().default(''),
+  // DVLA's test environment is https://uat.driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles
+  DVLA_API_URL: z.string().url().default('https://driver-vehicle-licensing.api.gov.uk/vehicle-enquiry/v1/vehicles'),
+  // Reading supplier invoices from a scan, photo or PDF. "claude" sends the file to the Claude API with
+  // ANTHROPIC_API_KEY (one key for the whole app); "fake" returns a made-up invoice (development and tests); "none"
+  // keeps uploads but leaves the invoice to be typed in.
+  INVOICE_READER: z.enum(['claude', 'fake', 'none']).default('none'),
+  ANTHROPIC_API_KEY: z.string().default(''),
+  INVOICE_READER_MODEL: z.string().default('claude-opus-5-5'),
+  // Scans each garage can have read per day (each read is a paid API call).
+  INVOICE_READS_PER_DAY: z.coerce.number().int().min(0).default(50),
+  // Supplier trade account connections. Encrypts the account details garages enter: base64 of exactly 32 random bytes.
+  // Empty = trade accounts can't be connected.
+  SUPPLIER_CREDENTIALS_KEY: z.string().default(''),
+  // "on" offers a made-up test supplier to connect to (development and tests). Real suppliers get an adapter each.
+  SUPPLIER_TEST_PROVIDER: z
+    .enum(['on', 'off'])
+    .default('off')
+    .transform((value) => value === 'on'),
   TRUST_PROXY: z
     .enum(['true', 'false'])
     .default('true')
