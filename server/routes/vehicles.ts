@@ -134,6 +134,7 @@ vehiclesRouter.get('/:id', async (req, res) => {
       'b.id',
       'b.starts_at',
       'b.job_type',
+      'b.job_category',
       'b.status',
       'b.workflow_stage',
       'b.authorisation_status',

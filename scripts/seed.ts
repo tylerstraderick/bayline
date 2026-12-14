@@ -8,7 +8,7 @@ import { closeDb, db, pgPool } from '../server/db';
 import { migrate } from '../server/db/migrate';
 import { ensureJobCard } from '../server/lib/job-cards';
 import { todayLocal } from '../server/lib/time';
-import { DEFAULT_FIXED_HOURS, DEFAULT_ONBOARDING_TASKS } from '../shared/domain';
+import { DEFAULT_FIXED_HOURS, DEFAULT_ONBOARDING_TASKS, jobCategoryFor } from '../shared/domain';
 
 async function main() {
   if (config().NODE_ENV === 'production') throw new Error('Refusing to seed demo data with NODE_ENV=production.');
@@ -127,6 +127,7 @@ async function main() {
             vehicle_id: owners[owner].vehicle,
             technician_id: techs[tech].id,
             job_type,
+            job_category: jobCategoryFor(null, job_type),
             starts_at: at(start),
             ends_at: at(end),
             status,

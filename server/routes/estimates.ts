@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import type { EstimateDetailResponse, EstimateListRow, EstimateSavedResponse } from '../../shared/api';
-import { ESTIMATE_ITEM_TYPES, ROLE_GROUPS, lineTotals } from '../../shared/domain';
+import { ESTIMATE_ITEM_TYPES, JOB_CATEGORIES, ROLE_GROUPS, jobCategoryFor, lineTotals } from '../../shared/domain';
 import { company, requireRole } from '../auth/middleware';
 import { db } from '../db';
 import { audit } from '../lib/audit';
@@ -21,7 +21,7 @@ estimatesRouter.get('/', async (req, res) => {
     .selectFrom('bookings as b')
     .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
     .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
-    .select(['b.id', 'c.full_name as customer', 'v.registration', 'b.job_type', 'b.starts_at', 'b.estimate_total', 'b.status', 'b.authorisation_status'])
+    .select(['b.id', 'c.full_name as customer', 'v.registration', 'b.job_type', 'b.job_category', 'b.starts_at', 'b.estimate_total', 'b.status', 'b.authorisation_status'])
     .where('b.company_id', '=', company(req).id)
     .orderBy('b.created_at', 'desc')
     .orderBy('b.id', 'desc')
@@ -40,6 +40,7 @@ estimatesRouter.get('/:id', async (req, res) => {
     .select([
       'b.id',
       'b.job_type',
+      'b.job_category',
       'b.starts_at',
       'b.ends_at',
       't.name as technician',
@@ -90,6 +91,8 @@ const money = (label: string) => z.coerce.number({ message: `Enter the ${label}.
 
 const estimateFields = {
   job_type: z.string().trim().min(1, 'Describe the work required.').max(120),
+  /** Left out: the suggested category for a new estimate, unchanged when editing. */
+  job_category: z.enum(JOB_CATEGORIES, { message: 'Choose the kind of job.' }).optional(),
   notes: z
     .string()
     .trim()
@@ -140,6 +143,7 @@ estimatesRouter.post('/', requireRole(ROLE_GROUPS.frontDesk), async (req, res) =
           vehicle_id: vehicleId,
           technician_id: null,
           job_type: input.job_type,
+          job_category: jobCategoryFor(input.job_category, input.job_type),
           starts_at: null,
           ends_at: null,
           status: 'draft',
@@ -215,7 +219,12 @@ estimatesRouter.put('/:id', requireRole(ROLE_GROUPS.frontDesk), async (req, res)
       await assertNotInvoiced(trx, companyId, id, 'change the estimate');
       const updated = await trx
         .updateTable('bookings')
-        .set({ job_type: input.job_type, notes: input.notes, estimate_total: total })
+        .set({
+          job_type: input.job_type,
+          ...(input.job_category ? { job_category: input.job_category } : {}),
+          notes: input.notes,
+          estimate_total: total,
+        })
         .where('id', '=', id)
         .where('company_id', '=', companyId)
         .executeTakeFirst();

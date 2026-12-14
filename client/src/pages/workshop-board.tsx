@@ -9,6 +9,7 @@ import { LoadError, Loading } from '../components/common';
 import { timeOf } from '../format';
 import { invalidateJobState } from '../queries';
 import { useSession } from '../session';
+import { jobCategoryLabel } from '../components/JobCategory';
 
 const BOARD_KEY = ['workshop-board'] as const;
 
@@ -159,6 +160,7 @@ function BoardCard({
         <span>{timeOf(job.starts_at)}</span>
       </div>
       <h4>{job.job_type}</h4>
+      <span className="job-category">{jobCategoryLabel(job.job_category)}</span>
       <p>
         {job.make_model} · {job.full_name}
       </p>

@@ -14,6 +14,7 @@ import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { DocumentActions } from '../components/DocumentActions';
 import { Field, fieldError, FormError, formValues, LoadError, Loading } from '../components/common';
+import { jobCategoryLabel, JobCategoryField, useJobCategory } from '../components/JobCategory';
 import { useNavigateWithFlash } from '../components/Flash';
 import { NextStep, ProgressRail, type JobState } from '../components/JobProgress';
 import { LineItemsEditor, linesForApi, toDraftLine, type DraftLine } from '../components/LineItemsEditor';
@@ -30,6 +31,7 @@ const columns: Column<EstimateListRow>[] = [
   { label: 'Customer', render: (row) => row.customer, text: (row) => row.customer },
   { label: 'Vehicle', render: (row) => row.registration, text: (row) => row.registration },
   { label: 'Work required', render: (row) => row.job_type, text: (row) => row.job_type },
+  { label: 'Category', render: (row) => jobCategoryLabel(row.job_category), text: (row) => jobCategoryLabel(row.job_category) },
   { label: 'Total', render: (row) => `GBP ${money(row.estimate_total)}` },
   { label: 'Status', render: estimateStatus, text: estimateStatus },
 ];
@@ -73,6 +75,7 @@ export function NewEstimatePage() {
   const navigateWithFlash = useNavigateWithFlash();
   const choice = useVehicleChoice();
   const [jobType, setJobType] = useState('');
+  const category = useJobCategory(jobType);
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DraftLine[]>(() => [
     toDraftLine({ item_type: 'labour', description: '', quantity: 1, unit_price: 0, vat_rate: 20 }),
@@ -94,7 +97,7 @@ export function NewEstimatePage() {
           className="panel editor-form"
           onSubmit={(event) => {
             event.preventDefault();
-            save.mutate({ job_type: jobType, notes, items: linesForApi(lines), ...choice.request() });
+            save.mutate({ job_type: jobType, job_category: category.value || undefined, notes, items: linesForApi(lines), ...choice.request() });
           }}
         >
           <header>
@@ -105,9 +108,12 @@ export function NewEstimatePage() {
           </header>
           <FormError error={save.error && !isDuplicateVehicleError(choice, save.error) ? save.error : null} />
           <VehicleChoiceFields choice={choice} error={save.error} onModeChange={() => save.reset()} useExistingLabel="Use this vehicle" />
-          <Field label="Work required" error={fieldError(save.error, 'job_type')}>
-            <input value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
-          </Field>
+          <div className="form-row">
+            <Field label="Work required" error={fieldError(save.error, 'job_type')}>
+              <input value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
+            </Field>
+            <JobCategoryField category={category} error={fieldError(save.error, 'job_category')} />
+          </div>
           <LineItemsEditor lines={lines} onChange={setLines} error={save.error} withType minLines={1} />
           <Field label="Customer notes" error={fieldError(save.error, 'notes')}>
             <textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />
@@ -159,7 +165,7 @@ export function EstimatePage() {
         </div>
         <p>
           <Link to={`/customers/${estimate.customer_id}`}>{estimate.full_name}</Link> -{' '}
-          <Link to={`/vehicles/${estimate.vehicle_id}`}>{estimate.registration}</Link> {estimate.make_model} - {estimate.job_type}
+          <Link to={`/vehicles/${estimate.vehicle_id}`}>{estimate.registration}</Link> {estimate.make_model} - {estimate.job_type} ({jobCategoryLabel(estimate.job_category)})
         </p>
         <p className="estimate-booking">
           {estimate.starts_at ? (
@@ -335,6 +341,7 @@ function EstimateEditor({ id, data }: { id: number; data: EstimateDetailResponse
   const queryClient = useQueryClient();
   const navigateWithFlash = useNavigateWithFlash();
   const [jobType, setJobType] = useState(data.estimate.job_type);
+  const category = useJobCategory(jobType, data.estimate.job_category);
   const [notes, setNotes] = useState(data.estimate.notes ?? '');
   const [lines, setLines] = useState<DraftLine[]>(() =>
     data.items.length
@@ -343,7 +350,7 @@ function EstimateEditor({ id, data }: { id: number; data: EstimateDetailResponse
   );
 
   const save = useMutation({
-    mutationFn: () => api.put(`/estimates/${id}`, { job_type: jobType, notes, items: linesForApi(lines) }),
+    mutationFn: () => api.put(`/estimates/${id}`, { job_type: jobType, job_category: category.value || undefined, notes, items: linesForApi(lines) }),
     onSuccess: () => {
       void invalidateJobState(queryClient);
       navigateWithFlash(`/estimates/${id}`, 'success', 'Estimate saved.');
@@ -369,9 +376,12 @@ function EstimateEditor({ id, data }: { id: number; data: EstimateDetailResponse
           </div>
         </header>
         <FormError error={save.error} />
-        <Field label="Work required" error={fieldError(save.error, 'job_type')}>
-          <input value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
-        </Field>
+        <div className="form-row">
+          <Field label="Work required" error={fieldError(save.error, 'job_type')}>
+            <input value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
+          </Field>
+          <JobCategoryField category={category} error={fieldError(save.error, 'job_category')} />
+        </div>
         <LineItemsEditor lines={lines} onChange={setLines} error={save.error} withType minLines={1} />
         <Field label="Customer notes" error={fieldError(save.error, 'notes')}>
           <textarea rows={4} value={notes} onChange={(event) => setNotes(event.target.value)} />

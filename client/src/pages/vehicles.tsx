@@ -11,6 +11,7 @@ import { useNavigateWithFlash } from '../components/Flash';
 import { RecordList, type Column } from '../components/RecordList';
 import { addedDate, miles, money, shortDate, shortDateTime } from '../format';
 import { useSession } from '../session';
+import { jobCategoryLabel } from '../components/JobCategory';
 
 const LIST_KEY = ['vehicles'] as const;
 
@@ -170,6 +171,7 @@ function JourneyCard({ job }: { job: VehicleJourney }) {
         <div>
           {job.starts_at ? <time>{shortDateTime(job.starts_at)}</time> : <time>Not booked yet</time>}
           <h3>{job.job_type}</h3>
+          <span className="job-category">{jobCategoryLabel(job.job_category)}</span>
         </div>
         <span className="journey-status">
           {booked ? humanise(job.workflow_stage).replace(/\b\w/g, (c) => c.toUpperCase()) : 'Estimate only'}

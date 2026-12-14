@@ -8,6 +8,7 @@ import type {
   EmploymentStatus,
   JobCardStatus,
   PartsStatus,
+  JobCategory,
   PurchaseOrderStatus,
   SupplierInvoiceSource,
   SupplierOrderStatus,
@@ -146,6 +147,7 @@ export interface BookingsTable {
   /** technician_id, starts_at and ends_at are all null for an estimate not yet booked (status 'draft'). */
   technician_id: number | null;
   job_type: string;
+  job_category: Generated<JobCategory>;
   starts_at: WallClock | null;
   ends_at: WallClock | null;
   status: Generated<BookingStatus>;

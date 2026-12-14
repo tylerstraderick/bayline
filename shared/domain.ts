@@ -60,6 +60,59 @@ export const WORKFLOW_STAGE_SHORT_LABELS: Record<WorkflowStage, string> = {
 
 export const QUICK_BOOKING_JOB_TYPES = ['Full service', 'MOT test', 'Diagnostics', 'Repair'] as const;
 
+// Job categories: a fixed list for now (not editable per garage). Every booking and estimate has one alongside its
+// free-text job type, so work and money can be grouped and filtered by the kind of job.
+export const JOB_CATEGORY_LABELS = {
+  servicing: 'Servicing',
+  mot: 'MOT',
+  diagnostics: 'Diagnostics',
+  brakes: 'Brakes',
+  tyres: 'Tyres & wheels',
+  suspension: 'Suspension & steering',
+  exhaust: 'Exhaust',
+  clutch_gearbox: 'Clutch & gearbox',
+  engine: 'Engine & cooling',
+  electrical: 'Electrical',
+  air_con: 'Air conditioning',
+  bodywork: 'Bodywork & glass',
+  other: 'Other repairs',
+} as const;
+export type JobCategory = keyof typeof JOB_CATEGORY_LABELS;
+export const JOB_CATEGORIES = Object.keys(JOB_CATEGORY_LABELS) as JobCategory[];
+
+/**
+ * Keyword rules that suggest a category from the job type, checked in order (case-insensitive). The patterns use
+ * only syntax that JavaScript and PostgreSQL regexes read the same way, because migration 013 copies them to
+ * categorise existing jobs; server/test/job-categories.test.ts checks the two stay the same.
+ */
+export const JOB_CATEGORY_RULES: readonly (readonly [JobCategory, string])[] = [
+  ['mot', '(^|[^a-z])mot([^a-z]|$)'],
+  ['air_con', 'air ?con|a/c|climate control|re-?gas'],
+  ['diagnostics', 'diagnos|fault|warning light|engine light|investigat|check light'],
+  ['servicing', 'servic|oil (and filter|change)'],
+  ['brakes', 'brake|(^|[^a-z])(pads?|discs?)([^a-z]|$)|caliper'],
+  ['tyres', 'tyre|tire|wheel|tracking|alignment|puncture|balanc'],
+  ['clutch_gearbox', 'clutch|gearbox|gear box|transmission|flywheel'],
+  ['exhaust', 'exhaust|catalytic|(^|[^a-z])(cat|dpf)([^a-z]|$)|silencer|back box'],
+  ['suspension', 'suspension|shock|spring|steering|track rod|wishbone|bush|ball joint|drop link'],
+  ['engine', 'engine|timing|cam ?belt|head gasket|coolant|radiator|water pump|thermostat|turbo'],
+  ['electrical', 'batter|alternator|starter|electric|bulb|light|wiring|fuse'],
+  ['bodywork', 'body|dent|scratch|paint|bumper|windscreen|glass|mirror'],
+];
+const jobCategoryPatterns = JOB_CATEGORY_RULES.map(([category, pattern]) => [category, new RegExp(pattern, 'i')] as const);
+
+/** The category to store for a new job: the one chosen, else the one the job type suggests, else Other repairs. */
+export function jobCategoryFor(chosen: JobCategory | null | undefined, jobType: string): JobCategory {
+  return chosen ?? guessJobCategory(jobType) ?? 'other';
+}
+
+/** The category a job type suggests, or null when nothing matches. Only ever a suggestion the user can change. */
+export function guessJobCategory(jobType: string | null | undefined): JobCategory | null {
+  const text = (jobType ?? '').trim();
+  if (!text) return null;
+  return jobCategoryPatterns.find(([, pattern]) => pattern.test(text))?.[0] ?? null;
+}
+
 /** "snake_case_value" -> "Snake case value" */
 export function humanise(value: string | null | undefined): string {
   if (!value) return '';

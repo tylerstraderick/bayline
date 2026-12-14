@@ -15,6 +15,7 @@ import type {
   JobCardStatus,
   PaymentMethod,
   PartsStatus,
+  JobCategory,
   PurchaseOrderStatus,
   SupplierInvoiceSource,
   SupplierOrderStatus,
@@ -116,6 +117,7 @@ export interface DiaryTechnician {
 export interface DiaryBooking {
   id: number;
   job_type: string;
+  job_category: JobCategory;
   starts_at: string;
   ends_at: string;
   status: BookingStatus;
@@ -145,6 +147,7 @@ export interface BookingEditResponse {
     id: number;
     technician_id: number;
     job_type: string;
+    job_category: JobCategory;
     starts_at: string;
     ends_at: string;
     status: BookingStatus;
@@ -249,6 +252,7 @@ export interface VehicleJourney {
   /** Null for an estimate not yet booked into the diary. */
   starts_at: string | null;
   job_type: string;
+  job_category: JobCategory;
   status: BookingStatus;
   workflow_stage: WorkflowStage;
   authorisation_status: AuthorisationStatus;
@@ -292,6 +296,7 @@ export interface EstimateListRow {
   customer: string;
   registration: string;
   job_type: string;
+  job_category: JobCategory;
   starts_at: string | null;
   estimate_total: number;
   status: BookingStatus;
@@ -310,6 +315,7 @@ export interface EstimateDetailResponse {
   estimate: {
     id: number;
     job_type: string;
+    job_category: JobCategory;
     starts_at: string | null;
     ends_at: string | null;
     technician: string | null;
@@ -342,6 +348,7 @@ export interface JobCardResponse {
   booking: {
     id: number;
     job_type: string;
+    job_category: JobCategory;
     starts_at: string;
     status: BookingStatus;
     authorisation_status: AuthorisationStatus;
@@ -372,6 +379,7 @@ export interface BoardJob {
   id: number;
   workflow_stage: WorkflowStage;
   job_type: string;
+  job_category: JobCategory;
   starts_at: string;
   full_name: string;
   registration: string;
@@ -464,6 +472,8 @@ export type VehicleChoiceRequest =
 
 export type QuickBookingRequest = {
   job_type: string;
+  /** Left out: the category the job type suggests, else Other repairs. */
+  job_category?: JobCategory;
   technician_id: number | string;
   starts_at: string;
   ends_at: string;
@@ -472,6 +482,7 @@ export type QuickBookingRequest = {
 /** POST /api/estimates: an estimate with no booking yet. */
 export type NewEstimateRequest = {
   job_type: string;
+  job_category?: JobCategory;
   notes: string;
   /** Numbers may arrive as form strings; the server coerces them. */
   items: { item_type?: EstimateItemType; description: string; quantity: number | string; unit_price: number | string; vat_rate: number | string }[];

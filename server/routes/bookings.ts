@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { sql, type NotNull } from 'kysely';
 import { z } from 'zod';
 import type { BookingEditResponse, DiaryResponse, TechnicianOption } from '../../shared/api';
-import { BOOKING_STATUSES, PARTS_STATUSES } from '../../shared/domain';
+import { BOOKING_STATUSES, JOB_CATEGORIES, PARTS_STATUSES, jobCategoryFor } from '../../shared/domain';
 import { company } from '../auth/middleware';
 import { db } from '../db';
 import { minutesBetween } from '../db/sql';
@@ -81,6 +81,7 @@ diaryRouter.get('/', async (req, res) => {
     .select([
       'b.id',
       'b.job_type',
+      'b.job_category',
       'b.starts_at',
       'b.ends_at',
       'b.status',
@@ -113,11 +114,12 @@ diaryRouter.get('/', async (req, res) => {
 // Bookings ----------------------------------------------------------------------
 
 const jobType = z.string().trim().min(1, 'Choose a job type.').max(120);
+const jobCategory = z.enum(JOB_CATEGORIES, { message: 'Choose the kind of job.' }).optional();
 
 const quickBookingSchema = endsAfterStart(
   z.discriminatedUnion('vehicle_mode', [
-    z.object({ ...slotFields, job_type: jobType, ...existingVehicleFields }),
-    z.object({ ...slotFields, job_type: jobType, ...newVehicleFields }).refine(hasOwner, OWNER_REQUIRED),
+    z.object({ ...slotFields, job_type: jobType, job_category: jobCategory, ...existingVehicleFields }),
+    z.object({ ...slotFields, job_type: jobType, job_category: jobCategory, ...newVehicleFields }).refine(hasOwner, OWNER_REQUIRED),
   ]),
 );
 
@@ -143,6 +145,7 @@ bookingsRouter.post('/quick', async (req, res) => {
           vehicle_id: vehicleId,
           technician_id: input.technician_id,
           job_type: input.job_type,
+          job_category: jobCategoryFor(input.job_category, input.job_type),
           starts_at: input.starts_at,
           ends_at: input.ends_at,
           status: 'confirmed',
@@ -169,7 +172,7 @@ bookingsRouter.get('/:id', async (req, res) => {
   const companyId = company(req).id;
   const booking = await db()
     .selectFrom('bookings')
-    .select(['id', 'technician_id', 'job_type', 'starts_at', 'ends_at', 'status', 'estimate_total', 'parts_status', 'notes'])
+    .select(['id', 'technician_id', 'job_type', 'job_category', 'starts_at', 'ends_at', 'status', 'estimate_total', 'parts_status', 'notes'])
     .where('id', '=', id)
     .where('company_id', '=', companyId)
     .executeTakeFirst();
@@ -190,6 +193,8 @@ const bookingUpdateSchema = endsAfterStart(
   z.object({
     ...slotFields,
     job_type: z.string().trim().min(1, 'Enter the job type.').max(120),
+    /** Left out: unchanged. */
+    job_category: jobCategory,
     status: z.enum(BOOKING_STATUSES),
     estimate_total: z.coerce.number().min(0).max(9_999_999_999.99).default(0),
     parts_status: z.enum(PARTS_STATUSES),

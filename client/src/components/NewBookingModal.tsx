@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { DiaryResponse, QuickBookingRequest, VehicleLookupResult } from '../../../shared/api';
 import { QUICK_BOOKING_JOB_TYPES } from '../../../shared/domain';
 import { api } from '../api';
 import { invalidateJobState } from '../queries';
 import { Field, fieldError, FormError, formValues } from './common';
+import { JobCategoryField, useJobCategory } from './JobCategory';
 import { useNavigateWithFlash } from './Flash';
 import { isDuplicateVehicleError, useVehicleChoice, VehicleChoiceFields } from './VehicleChoice';
 
@@ -26,6 +27,8 @@ export function NewBookingModal({
   const queryClient = useQueryClient();
   const navigateWithFlash = useNavigateWithFlash();
   const choice = useVehicleChoice(initialVehicle);
+  const [jobType, setJobType] = useState<string>(QUICK_BOOKING_JOB_TYPES[0]);
+  const category = useJobCategory(jobType);
 
   const create = useMutation({
     mutationFn: (body: QuickBookingRequest) => api.post<{ id: number; date: string; message: string }>('/bookings/quick', body),
@@ -52,7 +55,13 @@ export function NewBookingModal({
         onSubmit={(event) => {
           event.preventDefault();
           const values = formValues(event.currentTarget);
-          const slot = { job_type: values.job_type, technician_id: values.technician_id, starts_at: values.starts_at, ends_at: values.ends_at };
+          const slot = {
+            job_type: jobType,
+            job_category: category.value || undefined,
+            technician_id: values.technician_id,
+            starts_at: values.starts_at,
+            ends_at: values.ends_at,
+          };
           create.mutate({ ...slot, ...choice.request() });
         }}
       >
@@ -68,12 +77,15 @@ export function NewBookingModal({
 
         <div className="form-row">
           <Field label="Job type" error={fieldError(create.error, 'job_type')}>
-            <select name="job_type">
+            <select name="job_type" value={jobType} onChange={(event) => setJobType(event.target.value)}>
               {QUICK_BOOKING_JOB_TYPES.map((type) => (
                 <option key={type}>{type}</option>
               ))}
             </select>
           </Field>
+          <JobCategoryField category={category} error={fieldError(create.error, 'job_category')} />
+        </div>
+        <div className="form-row">
           <Field label="Technician" error={fieldError(create.error, 'technician_id')}>
             <select name="technician_id">
               {technicians.map((tech) => (

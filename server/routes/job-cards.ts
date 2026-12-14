@@ -31,7 +31,7 @@ jobCardsRouter.get('/:bookingId', async (req, res) => {
     .innerJoin('customers as c', (join) => join.onRef('c.id', '=', 'b.customer_id').onRef('c.company_id', '=', 'b.company_id'))
     .innerJoin('vehicles as v', (join) => join.onRef('v.id', '=', 'b.vehicle_id').onRef('v.company_id', '=', 'b.company_id'))
     .innerJoin('technicians as t', (join) => join.onRef('t.id', '=', 'b.technician_id').onRef('t.company_id', '=', 'b.company_id'))
-    .select(['b.id', 'b.job_type', 'b.starts_at', 'b.status', 'b.authorisation_status', 'c.full_name', 'v.registration', 'v.make_model', 't.name as technician'])
+    .select(['b.id', 'b.job_type', 'b.job_category', 'b.starts_at', 'b.status', 'b.authorisation_status', 'c.full_name', 'v.registration', 'v.make_model', 't.name as technician'])
     .where('b.id', '=', bookingId)
     .where('b.company_id', '=', companyId)
     .$narrowType<{ starts_at: NotNull }>()

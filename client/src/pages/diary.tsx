@@ -10,18 +10,19 @@ import {
   PARTS_STATUSES,
   WORKFLOW_STAGE_SHORT_LABELS,
   humanise,
+  type JobCategory,
 } from '../../../shared/domain';
 import { api } from '../api';
 import { AppLayout } from '../components/AppLayout';
 import { Field, fieldError, FormError, formValues, LoadError, Loading } from '../components/common';
+import { jobCategoryLabel, JobCategoryField, useJobCategory } from '../components/JobCategory';
 import { useNavigateWithFlash } from '../components/Flash';
 import { NewBookingModal } from '../components/NewBookingModal';
 import { dayRange, gridHeight, HOUR_PX, hourTop, layoutLane, type CardBox } from '../diary-layout';
 import { addDays, bookingRef, longDate, money, timeOf, toDateTimeLocal } from '../format';
 
-function tone(jobType: string) {
-  const job = jobType.toLowerCase();
-  return job.includes('mot') ? 'green' : job.includes('service') ? 'blue' : 'orange';
+function tone(category: JobCategory) {
+  return category === 'mot' ? 'green' : category === 'servicing' ? 'blue' : 'orange';
 }
 
 export function DiaryPage() {
@@ -199,7 +200,7 @@ export function DiaryPage() {
 
 function JobCard({ booking, box, selected, onSelect }: { booking: DiaryBooking; box: CardBox; selected: boolean; onSelect: () => void }) {
   const size = box.height < 44 ? 'compact tiny' : box.height < 80 ? 'compact' : '';
-  const classes = ['job', tone(booking.job_type), size, selected ? 'selected' : ''].filter(Boolean).join(' ');
+  const classes = ['job', tone(booking.job_category), size, selected ? 'selected' : ''].filter(Boolean).join(' ');
   // Overlapping bookings share the lane width (8px inset each side, 4px between columns).
   const width = `(100% - 16px - ${(box.columns - 1) * 4}px) / ${box.columns}`;
   return (
@@ -236,6 +237,7 @@ function BookingDetail({ booking, onClose }: { booking: DiaryBooking; onClose: (
       <b>Booking</b>
       <small>{bookingRef(booking.id)}</small>
       <h2>{booking.job_type}</h2>
+      <span className="job-category">{jobCategoryLabel(booking.job_category)}</span>
       <div className="vehicle">
         <strong>{booking.registration}</strong> {booking.make_model}
       </div>
@@ -257,6 +259,20 @@ function BookingDetail({ booking, onClose }: { booking: DiaryBooking; onClose: (
         Edit booking
       </Link>
     </>
+  );
+}
+
+/** Job type and category for the booking form (read with the rest of the form by formValues). */
+function BookingJobFields({ booking, error }: { booking: BookingEditResponse['booking']; error: unknown }) {
+  const [jobType, setJobType] = useState(booking.job_type);
+  const category = useJobCategory(jobType, booking.job_category);
+  return (
+    <div className="form-row">
+      <Field label="Job type" error={fieldError(error, 'job_type')}>
+        <input name="job_type" value={jobType} onChange={(event) => setJobType(event.target.value)} required maxLength={120} />
+      </Field>
+      <JobCategoryField category={category} error={fieldError(error, 'job_category')} />
+    </div>
   );
 }
 
@@ -298,9 +314,7 @@ export function BookingEditPage() {
             </div>
           </header>
           <FormError error={save.error} />
-          <Field label="Job type" error={fieldError(save.error, 'job_type')}>
-            <input name="job_type" defaultValue={booking.job_type} required maxLength={120} />
-          </Field>
+          <BookingJobFields booking={booking} error={save.error} />
           <Field label="Technician" error={fieldError(save.error, 'technician_id')}>
             <select name="technician_id" required defaultValue={booking.technician_id}>
               {technicians.map((tech) => (
