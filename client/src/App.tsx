@@ -12,6 +12,7 @@ import { DocumentPrintPage } from './pages/document-print';
 import { PurchaseOrderFormPage, PurchaseOrderPage, PurchaseOrdersPage } from './pages/purchase-orders';
 import { NewSupplierInvoicePage, SupplierInvoicePage, SupplierInvoicesPage } from './pages/supplier-invoices';
 import { StockFormPage, StockItemPage, StockPage } from './pages/stock';
+import { MoneyPage } from './pages/money';
 import { OrderPartsPage } from './pages/supplier-connections';
 import { SupplierFormPage, SuppliersPage } from './pages/suppliers';
 import { EstimateFormPage, EstimatePage, EstimatesPage, NewEstimatePage } from './pages/estimates';
@@ -92,6 +93,7 @@ export function App() {
         <Route path="stock/:id" element={<StockItemPage />} />
         <Route path="stock/:id/edit" element={<StockFormPage />} />
         <Route path="workshop-board" element={<WorkshopBoardPage />} />
+        <Route path="money" element={<MoneyPage />} />
         <Route path="invoices" element={<InvoicesPage />} />
         <Route path="invoices/:id" element={<InvoicePage />} />
         <Route path="search" element={<SearchPage />} />

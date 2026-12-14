@@ -122,6 +122,8 @@ export function humanise(value: string | null | undefined): string {
 
 export const ESTIMATE_ITEM_TYPES = ['labour', 'part', 'other'] as const;
 export type EstimateItemType = (typeof ESTIMATE_ITEM_TYPES)[number];
+/** Cost types in the owner money view: invoice line types, and supplier bill lines (parts, and charges as other). */
+export const COST_TYPE_LABELS: Record<EstimateItemType, string> = { labour: 'Labour', part: 'Parts', other: 'Other' };
 
 export const INSPECTION_RESULTS = ['not_checked', 'pass', 'advisory', 'fail'] as const;
 export type InspectionResult = (typeof INSPECTION_RESULTS)[number];

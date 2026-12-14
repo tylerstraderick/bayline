@@ -18,6 +18,8 @@ const MAIN_NAV: { to: string; label: string; icon: IconName }[] = [
   { to: '/invoices', label: 'Invoices', icon: 'estimates' },
   { to: '/stock', label: 'Parts & stock', icon: 'stock' },
 ];
+/** Owner-only finance view (the API refuses other roles too). */
+const OWNER_NAV: typeof MAIN_NAV = [{ to: '/money', label: 'Money', icon: 'money' }];
 
 interface AppLayoutProps {
   title: string;
@@ -76,7 +78,7 @@ export function AppLayout({ title, activeNav, children }: AppLayoutProps) {
         </div>
         <div className="workspace-label">WORKSPACE</div>
         <nav>
-          {MAIN_NAV.map((item) => (
+          {[...MAIN_NAV, ...(company.role === 'owner' ? OWNER_NAV : [])].map((item) => (
             <Link key={item.to} className={isActive(item.to) ? 'active' : ''} to={item.to}>
               <NavIcon name={item.icon} />
               {item.label}

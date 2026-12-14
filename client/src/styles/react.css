@@ -1991,3 +1991,156 @@ td .status.sc-failed {
   line-height: 1.5;
   white-space: nowrap;
 }
+
+/* Owner money view (pages/money.tsx) --------------------------------------------------------------------------- */
+.money-page {
+  transition: opacity 0.15s;
+}
+.money-page.is-loading {
+  opacity: 0.6;
+}
+.money-filters {
+  margin: 0 30px 18px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 14px;
+}
+.money-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.money-presets button {
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #42526a;
+}
+.money-presets button.on {
+  background: #183f72;
+  border-color: #183f72;
+  color: white;
+}
+.money-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.money-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #42526a;
+}
+.money-fields input,
+.money-fields select {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: white;
+  min-width: 0;
+}
+.money-notes {
+  margin: 0;
+  padding-left: 18px;
+  color: #6b5a1e;
+  font-size: 12px;
+}
+.money-metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.money-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0 30px 18px;
+}
+.money-panel {
+  padding-bottom: 6px;
+}
+.money-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.money-table th,
+.money-table td {
+  padding: 9px 20px;
+  border-top: 1px solid #eef1f5;
+  font-size: 13px;
+}
+.money-table th {
+  text-align: left;
+  font-weight: 500;
+  color: #42526a;
+}
+.money-table tr.total th,
+.money-table tr.total td {
+  font-weight: 800;
+  color: #142033;
+  border-top-color: #cfd8e4;
+}
+.money-foot {
+  margin: 6px 20px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.money-categories,
+.money-lists {
+  margin: 0 30px 18px;
+}
+.money-empty {
+  margin: 0;
+  padding: 18px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.money-sub {
+  display: block;
+  color: #8490a0;
+  font-size: 11px;
+}
+.money-page td.negative {
+  color: #ba3028;
+  font-weight: 700;
+}
+.money-page .link-button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #183f72;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  border-bottom: 1px solid #b7c9df;
+}
+@media (max-width: 900px) {
+  .money-filters,
+  .money-grid,
+  .money-categories,
+  .money-lists {
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+  .money-fields,
+  .money-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .money-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.money-table th {
+  text-transform: none;
+  letter-spacing: normal;
+  background: none;
+}
+.money-page .record-name {
+  white-space: nowrap;
+}
